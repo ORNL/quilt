@@ -1,0 +1,615 @@
+#ifndef TRICOT_H
+#define TRICOT_H
+
+#include <assert.h>
+#include <silo.h>
+#include "FDM/Yarn.h"
+#include "FDM/Inego.h"
+#include "GlobalVariables.h"
+
+// Templated on N[XYZ] for consistency.
+// However, the field variable should be provided +1 in all dimensions.
+// So use a K[XYZ] which equals N[XYZ]+1 to sweep the field variable
+template <size_t NX, size_t NY, size_t NZ>
+class Tricot {
+  private:
+    typedef Yarn::ScalarFieldType ScalarFieldType;
+    typedef Kokkos::View<int    *> IndexType;
+    typedef Kokkos::View<double *> RatioType;
+
+    static const int KX=NX+1;
+    static const int KY=NY+1;
+    static const int KZ=NZ+1;
+    size_t NP=KX*KY*KZ;
+
+    int num_vertices;
+    int num_triangles;
+    IndexType vert_iloc, vert_jloc, vert_kloc, vert_dirn;
+    RatioType vert_ratio;
+    IndexType trngl;
+
+    const int XEDGE=1, YEDGE=2, ZEDGE=3;
+
+  public:
+    Tricot() : num_vertices(0), num_triangles(0) {}
+    /* ---------------------------------------------------------------------- */
+    /* ---------------------------------------------------------------------- */
+    /* ---------------------------------------------------------------------- */
+    Tricot(ScalarFieldType F, double isolevel, size_t MX=KX, size_t MY=KY, size_t MZ=KZ) {
+      assert(MX<=KX && MY<=KY && MZ<=KZ);
+      assert(F.dimension_0()==KX*KY*KZ);
+
+      std::vector<int> tT=triTable();
+      IndexType triTable("triTable", 256*16);
+      IndexType triCount("triCount", 256   );
+      IndexType::HostMirror triTableHost=Kokkos::create_mirror_view(triTable);
+      IndexType::HostMirror triCountHost=Kokkos::create_mirror_view(triCount);
+      for(int i=0; i<256; i++){
+        for(int m=0; m<16; m++){
+          triTableHost(i*16+m)=tT.at(i*16+m);
+          if(tT.at(i*16+m)==-1) {
+            triCountHost(i)=m/3;
+            break;
+          }
+        }
+      }
+      Kokkos::deep_copy(triTable, triTableHost);
+      Kokkos::deep_copy(triCount, triCountHost);
+
+      int num_xvert, num_yvert, num_zvert;
+      IndexType xEdg("xEdg", NP);
+      IndexType yEdg("yEdg", NP);
+      IndexType zEdg("zEdg", NP);
+      IndexType tSwp("tSwp", NP);
+      IndexType nCub("nCub", NP);
+      IndexType nTrg("nTrg", NP);
+
+      Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) {
+          xEdg(n)=yEdg(n)=zEdg(n)=0;
+          size_t   i,j,k;
+          std::tie(i,j,k) = Inego<KX,KY,KZ>(n);
+          if( i<MX-1) {
+            size_t n1     = Inego<KX,KY,KZ>(i+1, j  , k  );
+            if( (F(n)<isolevel) != (F(n1)<isolevel) ) xEdg(n)=1;
+          }
+          if( j<MY-1) {
+            size_t n1     = Inego<KX,KY,KZ>(i  , j+1, k  );
+            if( (F(n)<isolevel) != (F(n1)<isolevel) ) yEdg(n)=1;
+          }
+          if( k<MZ-1) {
+            size_t n1     = Inego<KX,KY,KZ>(i  , j  , k+1);
+            if( (F(n)<isolevel) != (F(n1)<isolevel) ) zEdg(n)=1;
+          }
+      } );
+
+      num_vertices=0;
+      Kokkos::parallel_reduce(NP, KOKKOS_LAMBDA(const size_t& n, int& lsum) { lsum+=xEdg(n); }, num_xvert);
+      Kokkos::parallel_reduce(NP, KOKKOS_LAMBDA(const size_t& n, int& lsum) { lsum+=yEdg(n); }, num_yvert);
+      Kokkos::parallel_reduce(NP, KOKKOS_LAMBDA(const size_t& n, int& lsum) { lsum+=zEdg(n); }, num_zvert);
+      num_vertices=num_xvert+num_yvert+num_zvert;
+
+      if(num_vertices==0) return;
+
+      std::swap(tSwp, xEdg);
+      Kokkos::parallel_scan(NP, KOKKOS_LAMBDA(const size_t& n, int& upd, const bool& final) {
+          if(final) xEdg(n)=upd;
+          upd+=tSwp(n);
+      } );
+
+      std::swap(tSwp, yEdg);
+      Kokkos::parallel_scan(NP, KOKKOS_LAMBDA(const size_t& n, int& upd, const bool& final) {
+          if(final) yEdg(n)=upd;
+          upd+=tSwp(n);
+      } );
+
+      std::swap(tSwp, zEdg);
+      Kokkos::parallel_scan(NP, KOKKOS_LAMBDA(const size_t& n, int& upd, const bool& final) {
+          if(final) zEdg(n)=upd;
+          upd+=tSwp(n);
+      } );
+
+      Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) {
+          yEdg(n)+=num_xvert;
+          zEdg(n)+=num_xvert+num_yvert;
+      } );
+
+      vert_iloc =IndexType("vert_iloc" , num_vertices);
+      vert_jloc =IndexType("vert_jloc" , num_vertices);
+      vert_kloc =IndexType("vert_kloc" , num_vertices);
+      vert_dirn =IndexType("vert_dirn" , num_vertices);
+      vert_ratio=RatioType("vert_ratio", num_vertices);
+
+      Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) {
+          size_t   i,j,k;
+          std::tie(i,j,k) = Inego<KX,KY,KZ>(n);
+          if( i<MX-1) {
+            size_t n1     = Inego<KX,KY,KZ>(i+1, j  , k  );
+            if( (F(n)<isolevel) != (F(n1)<isolevel) ) {
+              int m=xEdg(n);
+              vert_iloc(m)=i;
+              vert_jloc(m)=j;
+              vert_kloc(m)=k;
+              vert_dirn(m)=XEDGE;
+              vert_ratio(m)=(F(n1)-isolevel)/(F(n1)-F(n));
+            }
+          }
+          if( j<MY-1) {
+            size_t n1     = Inego<KX,KY,KZ>(i  , j+1, k  );
+            if( (F(n)<isolevel) != (F(n1)<isolevel) ) {
+              int m=yEdg(n);
+              vert_iloc(m)=i;
+              vert_jloc(m)=j;
+              vert_kloc(m)=k;
+              vert_dirn(m)=YEDGE;
+              vert_ratio(m)=(F(n1)-isolevel)/(F(n1)-F(n));
+            }
+          }
+          if( k<MZ-1) {
+            size_t n1     = Inego<KX,KY,KZ>(i  , j  , k+1);
+            if( (F(n)<isolevel) != (F(n1)<isolevel) ) {
+              int m=zEdg(n);
+              vert_iloc(m)=i;
+              vert_jloc(m)=j;
+              vert_kloc(m)=k;
+              vert_dirn(m)=ZEDGE;
+              vert_ratio(m)=(F(n1)-isolevel)/(F(n1)-F(n));
+            }
+          }
+          nTrg(n)=0;
+          nCub(n)=0;
+          if( i<MX-1 && j<MY-1 && k<MZ-1) {
+            if (F(Inego<KX,KY,KZ>(i  , j  , k  )) < isolevel) nCub(n) |= 1;
+            if (F(Inego<KX,KY,KZ>(i+1, j  , k  )) < isolevel) nCub(n) |= 2;
+            if (F(Inego<KX,KY,KZ>(i+1, j+1, k  )) < isolevel) nCub(n) |= 4;
+            if (F(Inego<KX,KY,KZ>(i  , j+1, k  )) < isolevel) nCub(n) |= 8;
+            if (F(Inego<KX,KY,KZ>(i  , j  , k+1)) < isolevel) nCub(n) |= 16;
+            if (F(Inego<KX,KY,KZ>(i+1, j  , k+1)) < isolevel) nCub(n) |= 32;
+            if (F(Inego<KX,KY,KZ>(i+1, j+1, k+1)) < isolevel) nCub(n) |= 64;
+            if (F(Inego<KX,KY,KZ>(i  , j+1, k+1)) < isolevel) nCub(n) |= 128;
+            nTrg(n)=triCount(nCub(n));
+          }
+      } );
+
+      Kokkos::parallel_reduce(NP, KOKKOS_LAMBDA(const size_t& n, int& lsum) { lsum+=nTrg(n); }, num_triangles);
+
+      std::swap(tSwp, nTrg);
+      Kokkos::parallel_scan(NP, KOKKOS_LAMBDA(const size_t& n, int& upd, const bool& final) {
+          if(final) nTrg(n)=upd;
+          upd+=tSwp(n);
+      } );
+
+      trngl=IndexType("trngl", num_triangles*3);
+
+      Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) {
+          size_t   i,j,k;
+          std::tie(i,j,k) = Inego<KX,KY,KZ>(n);
+          if( i<MX-1 && j<MY-1 && k<MZ-1) {
+            int e[12] = {
+              xEdg(Inego<KX,KY,KZ>(i  , j  , k  )), // 0
+              yEdg(Inego<KX,KY,KZ>(i+1, j  , k  )), // 1
+              xEdg(Inego<KX,KY,KZ>(i  , j+1, k  )), // 2
+              yEdg(Inego<KX,KY,KZ>(i  , j  , k  )), // 3
+              xEdg(Inego<KX,KY,KZ>(i  , j  , k+1)), // 4
+              yEdg(Inego<KX,KY,KZ>(i+1, j  , k+1)), // 5
+              xEdg(Inego<KX,KY,KZ>(i  , j+1, k+1)), // 6
+              yEdg(Inego<KX,KY,KZ>(i  , j  , k+1)), // 7
+              zEdg(Inego<KX,KY,KZ>(i  , j  , k  )), // 8
+              zEdg(Inego<KX,KY,KZ>(i+1, j  , k  )), // 9
+              zEdg(Inego<KX,KY,KZ>(i+1, j+1, k  )), //10
+              zEdg(Inego<KX,KY,KZ>(i  , j+1, k  ))  //11
+            };
+            for(int m=0; m<3*triCount(nCub(n)); m++){
+              trngl(nTrg(n)*3+m)=e[triTable(nCub(n)*16+m)];
+            }
+          }
+      } );
+    }
+
+    /* ---------------------------------------------------------------------- */
+    /* ---------------------------------------------------------------------- */
+    /* ---------------------------------------------------------------------- */
+    void write_silo() const {
+      std::vector<int> num_vg;
+      gather(globalcomm, num_vertices, num_vg, 0);
+      int rank=cartcomm.yz.rank();
+      char filename[100];
+      sprintf(filename, "tricot%03d.silo", cartcomm.x.rank());
+      DBfile *file=nullptr;
+      if(rank==0) file=DBCreate(filename, DB_CLOBBER, DB_LOCAL, NULL, DB_HDF5);
+      for(int m=0; m<cartcomm.yz.size(); m++){
+        if(rank!=0 && rank!=m) continue;
+        if(rank!=0 && rank==m) {
+          cartcomm.yz.send(0, 46, num_vertices);
+          cartcomm.yz.send(0, 47, num_triangles);
+          if(num_vertices==0) return;
+          std::vector<double> xvVec, yvVec, zvVec;
+          get_vertex_coordinates(xvVec, yvVec, zvVec);
+          IndexType::HostMirror trHost=Kokkos::create_mirror_view(trngl);
+          Kokkos::deep_copy(trngl, trHost);
+          std::vector<int> trVec(trHost.ptr_on_device(), trHost.ptr_on_device()+3*num_triangles);
+          cartcomm.yz.send(0, 48, xvVec);
+          cartcomm.yz.send(0, 49, yvVec);
+          cartcomm.yz.send(0, 50, zvVec);
+          cartcomm.yz.send(0, 51, trVec);
+          return;
+        }
+        std::vector<double> xvVec, yvVec, zvVec;
+        std::vector<int   > trVec;
+        int num_v2, num_t2;
+        if(m==0){
+          if(num_vertices==0) continue;
+          get_vertex_coordinates(xvVec, yvVec, zvVec);
+          IndexType::HostMirror trHost=Kokkos::create_mirror_view(trngl);
+          Kokkos::deep_copy(trngl, trHost);
+          trVec=std::vector<int>(trHost.ptr_on_device(), trHost.ptr_on_device()+3*num_triangles);
+          num_v2=num_vertices;
+          num_t2=num_triangles;
+        } else {
+          cartcomm.yz.recv(m, 46, num_v2);
+          cartcomm.yz.recv(m, 47, num_t2);
+          if(num_v2==0) continue;
+          cartcomm.yz.recv(m, 48, xvVec);
+          cartcomm.yz.recv(m, 49, yvVec);
+          cartcomm.yz.recv(m, 50, zvVec);
+          cartcomm.yz.recv(m, 51, trVec);
+        }
+        double* coords[3]={xvVec.data(), yvVec.data(), zvVec.data()};
+        char meshname[100], zonename[100];
+        sprintf(meshname, "TricotMesh%03d", m);
+        sprintf(zonename, "TricotZone%03d", m);
+        DBPutUcdmesh(file, meshname, 3, NULL, coords, num_v2, num_t2, zonename, NULL, DB_DOUBLE, NULL);
+        DBPutZonelist2(file, zonename, num_t2, 3, trVec.data(), 3*num_t2, 0, 0, 0,
+                (std::vector<int>{DB_ZONETYPE_TRIANGLE}).data(),
+                (std::vector<int>{3}).data(), (std::vector<int>{num_t2}).data(), 1, NULL);
+      }
+      if(rank==0) DBClose(file);
+      if(globalcomm.rank()==0) {
+        std::vector<std::string> meshnames;
+        std::vector<char*> meshnamesptr;
+        std::vector<int> meshtypes;
+        for(int n=0; n<globalcomm.size(); n++) {
+          if(num_vg.at(n)!=0) {
+            char name[100];
+            sprintf(name,"tricot%03d.silo:TricotMesh%03d", n%cartcomm.x.size(), n/cartcomm.x.size());
+            meshnames.push_back(std::string(name));
+            meshnamesptr.push_back((char*)meshnames.back().c_str());
+            meshtypes.push_back(DB_UCDMESH);
+          }
+        }
+        file=DBCreate("tricot.silo", DB_CLOBBER, DB_LOCAL, NULL, DB_HDF5);
+        DBPutMultimesh(file, "TricotMesh", meshnamesptr.size(), meshnamesptr.data(), meshtypes.data(), NULL);
+        DBClose(file);
+      }
+      return;
+    }
+
+    void mark_bounding_nodes(Kokkos::View<bool *> B){
+      assert(B.dimension_0()==KX*KY*KZ);
+      Kokkos::parallel_for(KX*KY*KZ, KOKKOS_LAMBDA(const size_t& n) { B(n)=false; } );
+      Kokkos::parallel_for(num_vertices, KOKKOS_LAMBDA(const size_t& n) {
+        int i=vert_iloc(n);
+        int j=vert_jloc(n);
+        int k=vert_kloc(n);
+                                B(Inego<KX,KY,KZ>(i  , j  , k  ))=true;
+        if(vert_dirn(n)==XEDGE) B(Inego<KX,KY,KZ>(i+1, j  , k  ))=true;
+        if(vert_dirn(n)==YEDGE) B(Inego<KX,KY,KZ>(i  , j+1, k  ))=true;
+        if(vert_dirn(n)==ZEDGE) B(Inego<KX,KY,KZ>(i  , j  , k+1))=true;
+      } );
+      return;
+    }
+
+  private:
+    /* ---------------------------------------------------------------------- */
+    /* ---------------------------------------------------------------------- */
+    /* ---------------------------------------------------------------------- */
+    void get_vertex_coordinates(std::vector<double> &xvVec,
+                                std::vector<double> &yvVec,
+                                std::vector<double> &zvVec) const {
+      RatioType xv("xv", num_vertices);
+      RatioType yv("yv", num_vertices);
+      RatioType zv("zv", num_vertices);
+      int i0=cartcomm.x.rank()*NX;
+      int j0=cartcomm.y.rank()*NY;
+      int k0=cartcomm.z.rank()*NZ;
+      Kokkos::parallel_for(num_vertices, KOKKOS_LAMBDA(const size_t& n) {
+        int i=vert_iloc(n);
+        int j=vert_jloc(n);
+        int k=vert_kloc(n);
+        if(vert_dirn(n)==XEDGE){
+          xv(n) =   vert_ratio(n) *grid.x(i0+i  ) +
+             (1.0 - vert_ratio(n))*grid.x(i0+i+1) ;
+        } else {
+          xv(n) = grid.x(i0+i);
+        }
+        if(vert_dirn(n)==YEDGE){
+          yv(n) =   vert_ratio(n) *grid.y(j0+j  ) +
+             (1.0 - vert_ratio(n))*grid.y(j0+j+1) ;
+        } else {
+          yv(n) = grid.y(j0+j);
+        }
+        if(vert_dirn(n)==ZEDGE){
+          zv(n) =   vert_ratio(n) *grid.z(k0+k  ) +
+             (1.0 - vert_ratio(n))*grid.z(k0+k+1) ;
+        } else {
+          zv(n) = grid.z(k0+k);
+        }
+      } );
+      RatioType::HostMirror xvHost=Kokkos::create_mirror_view(xv);
+      RatioType::HostMirror yvHost=Kokkos::create_mirror_view(yv);
+      RatioType::HostMirror zvHost=Kokkos::create_mirror_view(zv);
+      Kokkos::deep_copy(xv   , xvHost);
+      Kokkos::deep_copy(yv   , yvHost);
+      Kokkos::deep_copy(zv   , zvHost);
+      xvVec=std::vector<double>(xvHost.ptr_on_device(), xvHost.ptr_on_device()+num_vertices);
+      yvVec=std::vector<double>(yvHost.ptr_on_device(), yvHost.ptr_on_device()+num_vertices);
+      zvVec=std::vector<double>(zvHost.ptr_on_device(), zvHost.ptr_on_device()+num_vertices);
+      return;
+    }
+
+  private:
+    /* ---------------------------------------------------------------------- */
+    /* ---------------------------------------------------------------------- */
+    /* ---------------------------------------------------------------------- */
+    std::vector<int> triTable() {
+    return std::vector<int> {
+       -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        0,  8,  3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        0,  1,  9, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        1,  8,  3,  9,  8,  1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        1,  2, 10, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        0,  8,  3,  1,  2, 10, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        9,  2, 10,  0,  2,  9, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        2,  8,  3,  2, 10,  8, 10,  9,  8, -1, -1, -1, -1, -1, -1, -1,
+        3, 11,  2, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        0, 11,  2,  8, 11,  0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        1,  9,  0,  2,  3, 11, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        1, 11,  2,  1,  9, 11,  9,  8, 11, -1, -1, -1, -1, -1, -1, -1,
+        3, 10,  1, 11, 10,  3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        0, 10,  1,  0,  8, 10,  8, 11, 10, -1, -1, -1, -1, -1, -1, -1,
+        3,  9,  0,  3, 11,  9, 11, 10,  9, -1, -1, -1, -1, -1, -1, -1,
+        9,  8, 10, 10,  8, 11, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        4,  7,  8, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        4,  3,  0,  7,  3,  4, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        0,  1,  9,  8,  4,  7, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        4,  1,  9,  4,  7,  1,  7,  3,  1, -1, -1, -1, -1, -1, -1, -1,
+        1,  2, 10,  8,  4,  7, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        3,  4,  7,  3,  0,  4,  1,  2, 10, -1, -1, -1, -1, -1, -1, -1,
+        9,  2, 10,  9,  0,  2,  8,  4,  7, -1, -1, -1, -1, -1, -1, -1,
+        2, 10,  9,  2,  9,  7,  2,  7,  3,  7,  9,  4, -1, -1, -1, -1,
+        8,  4,  7,  3, 11,  2, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+       11,  4,  7, 11,  2,  4,  2,  0,  4, -1, -1, -1, -1, -1, -1, -1,
+        9,  0,  1,  8,  4,  7,  2,  3, 11, -1, -1, -1, -1, -1, -1, -1,
+        4,  7, 11,  9,  4, 11,  9, 11,  2,  9,  2,  1, -1, -1, -1, -1,
+        3, 10,  1,  3, 11, 10,  7,  8,  4, -1, -1, -1, -1, -1, -1, -1,
+        1, 11, 10,  1,  4, 11,  1,  0,  4,  7, 11,  4, -1, -1, -1, -1,
+        4,  7,  8,  9,  0, 11,  9, 11, 10, 11,  0,  3, -1, -1, -1, -1,
+        4,  7, 11,  4, 11,  9,  9, 11, 10, -1, -1, -1, -1, -1, -1, -1,
+        9,  5,  4, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        9,  5,  4,  0,  8,  3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        0,  5,  4,  1,  5,  0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        8,  5,  4,  8,  3,  5,  3,  1,  5, -1, -1, -1, -1, -1, -1, -1,
+        1,  2, 10,  9,  5,  4, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        3,  0,  8,  1,  2, 10,  4,  9,  5, -1, -1, -1, -1, -1, -1, -1,
+        5,  2, 10,  5,  4,  2,  4,  0,  2, -1, -1, -1, -1, -1, -1, -1,
+        2, 10,  5,  3,  2,  5,  3,  5,  4,  3,  4,  8, -1, -1, -1, -1,
+        9,  5,  4,  2,  3, 11, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        0, 11,  2,  0,  8, 11,  4,  9,  5, -1, -1, -1, -1, -1, -1, -1,
+        0,  5,  4,  0,  1,  5,  2,  3, 11, -1, -1, -1, -1, -1, -1, -1,
+        2,  1,  5,  2,  5,  8,  2,  8, 11,  4,  8,  5, -1, -1, -1, -1,
+       10,  3, 11, 10,  1,  3,  9,  5,  4, -1, -1, -1, -1, -1, -1, -1,
+        4,  9,  5,  0,  8,  1,  8, 10,  1,  8, 11, 10, -1, -1, -1, -1,
+        5,  4,  0,  5,  0, 11,  5, 11, 10, 11,  0,  3, -1, -1, -1, -1,
+        5,  4,  8,  5,  8, 10, 10,  8, 11, -1, -1, -1, -1, -1, -1, -1,
+        9,  7,  8,  5,  7,  9, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        9,  3,  0,  9,  5,  3,  5,  7,  3, -1, -1, -1, -1, -1, -1, -1,
+        0,  7,  8,  0,  1,  7,  1,  5,  7, -1, -1, -1, -1, -1, -1, -1,
+        1,  5,  3,  3,  5,  7, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        9,  7,  8,  9,  5,  7, 10,  1,  2, -1, -1, -1, -1, -1, -1, -1,
+       10,  1,  2,  9,  5,  0,  5,  3,  0,  5,  7,  3, -1, -1, -1, -1,
+        8,  0,  2,  8,  2,  5,  8,  5,  7, 10,  5,  2, -1, -1, -1, -1,
+        2, 10,  5,  2,  5,  3,  3,  5,  7, -1, -1, -1, -1, -1, -1, -1,
+        7,  9,  5,  7,  8,  9,  3, 11,  2, -1, -1, -1, -1, -1, -1, -1,
+        9,  5,  7,  9,  7,  2,  9,  2,  0,  2,  7, 11, -1, -1, -1, -1,
+        2,  3, 11,  0,  1,  8,  1,  7,  8,  1,  5,  7, -1, -1, -1, -1,
+       11,  2,  1, 11,  1,  7,  7,  1,  5, -1, -1, -1, -1, -1, -1, -1,
+        9,  5,  8,  8,  5,  7, 10,  1,  3, 10,  3, 11, -1, -1, -1, -1,
+        5,  7,  0,  5,  0,  9,  7, 11,  0,  1,  0, 10, 11, 10,  0, -1,
+       11, 10,  0, 11,  0,  3, 10,  5,  0,  8,  0,  7,  5,  7,  0, -1,
+       11, 10,  5,  7, 11,  5, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+       10,  6,  5, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        0,  8,  3,  5, 10,  6, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        9,  0,  1,  5, 10,  6, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        1,  8,  3,  1,  9,  8,  5, 10,  6, -1, -1, -1, -1, -1, -1, -1,
+        1,  6,  5,  2,  6,  1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        1,  6,  5,  1,  2,  6,  3,  0,  8, -1, -1, -1, -1, -1, -1, -1,
+        9,  6,  5,  9,  0,  6,  0,  2,  6, -1, -1, -1, -1, -1, -1, -1,
+        5,  9,  8,  5,  8,  2,  5,  2,  6,  3,  2,  8, -1, -1, -1, -1,
+        2,  3, 11, 10,  6,  5, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+       11,  0,  8, 11,  2,  0, 10,  6,  5, -1, -1, -1, -1, -1, -1, -1,
+        0,  1,  9,  2,  3, 11,  5, 10,  6, -1, -1, -1, -1, -1, -1, -1,
+        5, 10,  6,  1,  9,  2,  9, 11,  2,  9,  8, 11, -1, -1, -1, -1,
+        6,  3, 11,  6,  5,  3,  5,  1,  3, -1, -1, -1, -1, -1, -1, -1,
+        0,  8, 11,  0, 11,  5,  0,  5,  1,  5, 11,  6, -1, -1, -1, -1,
+        3, 11,  6,  0,  3,  6,  0,  6,  5,  0,  5,  9, -1, -1, -1, -1,
+        6,  5,  9,  6,  9, 11, 11,  9,  8, -1, -1, -1, -1, -1, -1, -1,
+        5, 10,  6,  4,  7,  8, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        4,  3,  0,  4,  7,  3,  6,  5, 10, -1, -1, -1, -1, -1, -1, -1,
+        1,  9,  0,  5, 10,  6,  8,  4,  7, -1, -1, -1, -1, -1, -1, -1,
+       10,  6,  5,  1,  9,  7,  1,  7,  3,  7,  9,  4, -1, -1, -1, -1,
+        6,  1,  2,  6,  5,  1,  4,  7,  8, -1, -1, -1, -1, -1, -1, -1,
+        1,  2,  5,  5,  2,  6,  3,  0,  4,  3,  4,  7, -1, -1, -1, -1,
+        8,  4,  7,  9,  0,  5,  0,  6,  5,  0,  2,  6, -1, -1, -1, -1,
+        7,  3,  9,  7,  9,  4,  3,  2,  9,  5,  9,  6,  2,  6,  9, -1,
+        3, 11,  2,  7,  8,  4, 10,  6,  5, -1, -1, -1, -1, -1, -1, -1,
+        5, 10,  6,  4,  7,  2,  4,  2,  0,  2,  7, 11, -1, -1, -1, -1,
+        0,  1,  9,  4,  7,  8,  2,  3, 11,  5, 10,  6, -1, -1, -1, -1,
+        9,  2,  1,  9, 11,  2,  9,  4, 11,  7, 11,  4,  5, 10,  6, -1,
+        8,  4,  7,  3, 11,  5,  3,  5,  1,  5, 11,  6, -1, -1, -1, -1,
+        5,  1, 11,  5, 11,  6,  1,  0, 11,  7, 11,  4,  0,  4, 11, -1,
+        0,  5,  9,  0,  6,  5,  0,  3,  6, 11,  6,  3,  8,  4,  7, -1,
+        6,  5,  9,  6,  9, 11,  4,  7,  9,  7, 11,  9, -1, -1, -1, -1,
+       10,  4,  9,  6,  4, 10, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        4, 10,  6,  4,  9, 10,  0,  8,  3, -1, -1, -1, -1, -1, -1, -1,
+       10,  0,  1, 10,  6,  0,  6,  4,  0, -1, -1, -1, -1, -1, -1, -1,
+        8,  3,  1,  8,  1,  6,  8,  6,  4,  6,  1, 10, -1, -1, -1, -1,
+        1,  4,  9,  1,  2,  4,  2,  6,  4, -1, -1, -1, -1, -1, -1, -1,
+        3,  0,  8,  1,  2,  9,  2,  4,  9,  2,  6,  4, -1, -1, -1, -1,
+        0,  2,  4,  4,  2,  6, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        8,  3,  2,  8,  2,  4,  4,  2,  6, -1, -1, -1, -1, -1, -1, -1,
+       10,  4,  9, 10,  6,  4, 11,  2,  3, -1, -1, -1, -1, -1, -1, -1,
+        0,  8,  2,  2,  8, 11,  4,  9, 10,  4, 10,  6, -1, -1, -1, -1,
+        3, 11,  2,  0,  1,  6,  0,  6,  4,  6,  1, 10, -1, -1, -1, -1,
+        6,  4,  1,  6,  1, 10,  4,  8,  1,  2,  1, 11,  8, 11,  1, -1,
+        9,  6,  4,  9,  3,  6,  9,  1,  3, 11,  6,  3, -1, -1, -1, -1,
+        8, 11,  1,  8,  1,  0, 11,  6,  1,  9,  1,  4,  6,  4,  1, -1,
+        3, 11,  6,  3,  6,  0,  0,  6,  4, -1, -1, -1, -1, -1, -1, -1,
+        6,  4,  8, 11,  6,  8, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        7, 10,  6,  7,  8, 10,  8,  9, 10, -1, -1, -1, -1, -1, -1, -1,
+        0,  7,  3,  0, 10,  7,  0,  9, 10,  6,  7, 10, -1, -1, -1, -1,
+       10,  6,  7,  1, 10,  7,  1,  7,  8,  1,  8,  0, -1, -1, -1, -1,
+       10,  6,  7, 10,  7,  1,  1,  7,  3, -1, -1, -1, -1, -1, -1, -1,
+        1,  2,  6,  1,  6,  8,  1,  8,  9,  8,  6,  7, -1, -1, -1, -1,
+        2,  6,  9,  2,  9,  1,  6,  7,  9,  0,  9,  3,  7,  3,  9, -1,
+        7,  8,  0,  7,  0,  6,  6,  0,  2, -1, -1, -1, -1, -1, -1, -1,
+        7,  3,  2,  6,  7,  2, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        2,  3, 11, 10,  6,  8, 10,  8,  9,  8,  6,  7, -1, -1, -1, -1,
+        2,  0,  7,  2,  7, 11,  0,  9,  7,  6,  7, 10,  9, 10,  7, -1,
+        1,  8,  0,  1,  7,  8,  1, 10,  7,  6,  7, 10,  2,  3, 11, -1,
+       11,  2,  1, 11,  1,  7, 10,  6,  1,  6,  7,  1, -1, -1, -1, -1,
+        8,  9,  6,  8,  6,  7,  9,  1,  6, 11,  6,  3,  1,  3,  6, -1,
+        0,  9,  1, 11,  6,  7, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        7,  8,  0,  7,  0,  6,  3, 11,  0, 11,  6,  0, -1, -1, -1, -1,
+        7, 11,  6, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        7,  6, 11, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        3,  0,  8, 11,  7,  6, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        0,  1,  9, 11,  7,  6, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        8,  1,  9,  8,  3,  1, 11,  7,  6, -1, -1, -1, -1, -1, -1, -1,
+       10,  1,  2,  6, 11,  7, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        1,  2, 10,  3,  0,  8,  6, 11,  7, -1, -1, -1, -1, -1, -1, -1,
+        2,  9,  0,  2, 10,  9,  6, 11,  7, -1, -1, -1, -1, -1, -1, -1,
+        6, 11,  7,  2, 10,  3, 10,  8,  3, 10,  9,  8, -1, -1, -1, -1,
+        7,  2,  3,  6,  2,  7, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        7,  0,  8,  7,  6,  0,  6,  2,  0, -1, -1, -1, -1, -1, -1, -1,
+        2,  7,  6,  2,  3,  7,  0,  1,  9, -1, -1, -1, -1, -1, -1, -1,
+        1,  6,  2,  1,  8,  6,  1,  9,  8,  8,  7,  6, -1, -1, -1, -1,
+       10,  7,  6, 10,  1,  7,  1,  3,  7, -1, -1, -1, -1, -1, -1, -1,
+       10,  7,  6,  1,  7, 10,  1,  8,  7,  1,  0,  8, -1, -1, -1, -1,
+        0,  3,  7,  0,  7, 10,  0, 10,  9,  6, 10,  7, -1, -1, -1, -1,
+        7,  6, 10,  7, 10,  8,  8, 10,  9, -1, -1, -1, -1, -1, -1, -1,
+        6,  8,  4, 11,  8,  6, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        3,  6, 11,  3,  0,  6,  0,  4,  6, -1, -1, -1, -1, -1, -1, -1,
+        8,  6, 11,  8,  4,  6,  9,  0,  1, -1, -1, -1, -1, -1, -1, -1,
+        9,  4,  6,  9,  6,  3,  9,  3,  1, 11,  3,  6, -1, -1, -1, -1,
+        6,  8,  4,  6, 11,  8,  2, 10,  1, -1, -1, -1, -1, -1, -1, -1,
+        1,  2, 10,  3,  0, 11,  0,  6, 11,  0,  4,  6, -1, -1, -1, -1,
+        4, 11,  8,  4,  6, 11,  0,  2,  9,  2, 10,  9, -1, -1, -1, -1,
+       10,  9,  3, 10,  3,  2,  9,  4,  3, 11,  3,  6,  4,  6,  3, -1,
+        8,  2,  3,  8,  4,  2,  4,  6,  2, -1, -1, -1, -1, -1, -1, -1,
+        0,  4,  2,  4,  6,  2, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        1,  9,  0,  2,  3,  4,  2,  4,  6,  4,  3,  8, -1, -1, -1, -1,
+        1,  9,  4,  1,  4,  2,  2,  4,  6, -1, -1, -1, -1, -1, -1, -1,
+        8,  1,  3,  8,  6,  1,  8,  4,  6,  6, 10,  1, -1, -1, -1, -1,
+       10,  1,  0, 10,  0,  6,  6,  0,  4, -1, -1, -1, -1, -1, -1, -1,
+        4,  6,  3,  4,  3,  8,  6, 10,  3,  0,  3,  9, 10,  9,  3, -1,
+       10,  9,  4,  6, 10,  4, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        4,  9,  5,  7,  6, 11, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        0,  8,  3,  4,  9,  5, 11,  7,  6, -1, -1, -1, -1, -1, -1, -1,
+        5,  0,  1,  5,  4,  0,  7,  6, 11, -1, -1, -1, -1, -1, -1, -1,
+       11,  7,  6,  8,  3,  4,  3,  5,  4,  3,  1,  5, -1, -1, -1, -1,
+        9,  5,  4, 10,  1,  2,  7,  6, 11, -1, -1, -1, -1, -1, -1, -1,
+        6, 11,  7,  1,  2, 10,  0,  8,  3,  4,  9,  5, -1, -1, -1, -1,
+        7,  6, 11,  5,  4, 10,  4,  2, 10,  4,  0,  2, -1, -1, -1, -1,
+        3,  4,  8,  3,  5,  4,  3,  2,  5, 10,  5,  2, 11,  7,  6, -1,
+        7,  2,  3,  7,  6,  2,  5,  4,  9, -1, -1, -1, -1, -1, -1, -1,
+        9,  5,  4,  0,  8,  6,  0,  6,  2,  6,  8,  7, -1, -1, -1, -1,
+        3,  6,  2,  3,  7,  6,  1,  5,  0,  5,  4,  0, -1, -1, -1, -1,
+        6,  2,  8,  6,  8,  7,  2,  1,  8,  4,  8,  5,  1,  5,  8, -1,
+        9,  5,  4, 10,  1,  6,  1,  7,  6,  1,  3,  7, -1, -1, -1, -1,
+        1,  6, 10,  1,  7,  6,  1,  0,  7,  8,  7,  0,  9,  5,  4, -1,
+        4,  0, 10,  4, 10,  5,  0,  3, 10,  6, 10,  7,  3,  7, 10, -1,
+        7,  6, 10,  7, 10,  8,  5,  4, 10,  4,  8, 10, -1, -1, -1, -1,
+        6,  9,  5,  6, 11,  9, 11,  8,  9, -1, -1, -1, -1, -1, -1, -1,
+        3,  6, 11,  0,  6,  3,  0,  5,  6,  0,  9,  5, -1, -1, -1, -1,
+        0, 11,  8,  0,  5, 11,  0,  1,  5,  5,  6, 11, -1, -1, -1, -1,
+        6, 11,  3,  6,  3,  5,  5,  3,  1, -1, -1, -1, -1, -1, -1, -1,
+        1,  2, 10,  9,  5, 11,  9, 11,  8, 11,  5,  6, -1, -1, -1, -1,
+        0, 11,  3,  0,  6, 11,  0,  9,  6,  5,  6,  9,  1,  2, 10, -1,
+       11,  8,  5, 11,  5,  6,  8,  0,  5, 10,  5,  2,  0,  2,  5, -1,
+        6, 11,  3,  6,  3,  5,  2, 10,  3, 10,  5,  3, -1, -1, -1, -1,
+        5,  8,  9,  5,  2,  8,  5,  6,  2,  3,  8,  2, -1, -1, -1, -1,
+        9,  5,  6,  9,  6,  0,  0,  6,  2, -1, -1, -1, -1, -1, -1, -1,
+        1,  5,  8,  1,  8,  0,  5,  6,  8,  3,  8,  2,  6,  2,  8, -1,
+        1,  5,  6,  2,  1,  6, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        1,  3,  6,  1,  6, 10,  3,  8,  6,  5,  6,  9,  8,  9,  6, -1,
+       10,  1,  0, 10,  0,  6,  9,  5,  0,  5,  6,  0, -1, -1, -1, -1,
+        0,  3,  8,  5,  6, 10, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+       10,  5,  6, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+       11,  5, 10,  7,  5, 11, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+       11,  5, 10, 11,  7,  5,  8,  3,  0, -1, -1, -1, -1, -1, -1, -1,
+        5, 11,  7,  5, 10, 11,  1,  9,  0, -1, -1, -1, -1, -1, -1, -1,
+       10,  7,  5, 10, 11,  7,  9,  8,  1,  8,  3,  1, -1, -1, -1, -1,
+       11,  1,  2, 11,  7,  1,  7,  5,  1, -1, -1, -1, -1, -1, -1, -1,
+        0,  8,  3,  1,  2,  7,  1,  7,  5,  7,  2, 11, -1, -1, -1, -1,
+        9,  7,  5,  9,  2,  7,  9,  0,  2,  2, 11,  7, -1, -1, -1, -1,
+        7,  5,  2,  7,  2, 11,  5,  9,  2,  3,  2,  8,  9,  8,  2, -1,
+        2,  5, 10,  2,  3,  5,  3,  7,  5, -1, -1, -1, -1, -1, -1, -1,
+        8,  2,  0,  8,  5,  2,  8,  7,  5, 10,  2,  5, -1, -1, -1, -1,
+        9,  0,  1,  5, 10,  3,  5,  3,  7,  3, 10,  2, -1, -1, -1, -1,
+        9,  8,  2,  9,  2,  1,  8,  7,  2, 10,  2,  5,  7,  5,  2, -1,
+        1,  3,  5,  3,  7,  5, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        0,  8,  7,  0,  7,  1,  1,  7,  5, -1, -1, -1, -1, -1, -1, -1,
+        9,  0,  3,  9,  3,  5,  5,  3,  7, -1, -1, -1, -1, -1, -1, -1,
+        9,  8,  7,  5,  9,  7, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        5,  8,  4,  5, 10,  8, 10, 11,  8, -1, -1, -1, -1, -1, -1, -1,
+        5,  0,  4,  5, 11,  0,  5, 10, 11, 11,  3,  0, -1, -1, -1, -1,
+        0,  1,  9,  8,  4, 10,  8, 10, 11, 10,  4,  5, -1, -1, -1, -1,
+       10, 11,  4, 10,  4,  5, 11,  3,  4,  9,  4,  1,  3,  1,  4, -1,
+        2,  5,  1,  2,  8,  5,  2, 11,  8,  4,  5,  8, -1, -1, -1, -1,
+        0,  4, 11,  0, 11,  3,  4,  5, 11,  2, 11,  1,  5,  1, 11, -1,
+        0,  2,  5,  0,  5,  9,  2, 11,  5,  4,  5,  8, 11,  8,  5, -1,
+        9,  4,  5,  2, 11,  3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        2,  5, 10,  3,  5,  2,  3,  4,  5,  3,  8,  4, -1, -1, -1, -1,
+        5, 10,  2,  5,  2,  4,  4,  2,  0, -1, -1, -1, -1, -1, -1, -1,
+        3, 10,  2,  3,  5, 10,  3,  8,  5,  4,  5,  8,  0,  1,  9, -1,
+        5, 10,  2,  5,  2,  4,  1,  9,  2,  9,  4,  2, -1, -1, -1, -1,
+        8,  4,  5,  8,  5,  3,  3,  5,  1, -1, -1, -1, -1, -1, -1, -1,
+        0,  4,  5,  1,  0,  5, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        8,  4,  5,  8,  5,  3,  9,  0,  5,  0,  3,  5, -1, -1, -1, -1,
+        9,  4,  5, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        4, 11,  7,  4,  9, 11,  9, 10, 11, -1, -1, -1, -1, -1, -1, -1,
+        0,  8,  3,  4,  9,  7,  9, 11,  7,  9, 10, 11, -1, -1, -1, -1,
+        1, 10, 11,  1, 11,  4,  1,  4,  0,  7,  4, 11, -1, -1, -1, -1,
+        3,  1,  4,  3,  4,  8,  1, 10,  4,  7,  4, 11, 10, 11,  4, -1,
+        4, 11,  7,  9, 11,  4,  9,  2, 11,  9,  1,  2, -1, -1, -1, -1,
+        9,  7,  4,  9, 11,  7,  9,  1, 11,  2, 11,  1,  0,  8,  3, -1,
+       11,  7,  4, 11,  4,  2,  2,  4,  0, -1, -1, -1, -1, -1, -1, -1,
+       11,  7,  4, 11,  4,  2,  8,  3,  4,  3,  2,  4, -1, -1, -1, -1,
+        2,  9, 10,  2,  7,  9,  2,  3,  7,  7,  4,  9, -1, -1, -1, -1,
+        9, 10,  7,  9,  7,  4, 10,  2,  7,  8,  7,  0,  2,  0,  7, -1,
+        3,  7, 10,  3, 10,  2,  7,  4, 10,  1, 10,  0,  4,  0, 10, -1,
+        1, 10,  2,  8,  7,  4, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        4,  9,  1,  4,  1,  7,  7,  1,  3, -1, -1, -1, -1, -1, -1, -1,
+        4,  9,  1,  4,  1,  7,  0,  8,  1,  8,  7,  1, -1, -1, -1, -1,
+        4,  0,  3,  7,  4,  3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        4,  8,  7, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        9, 10,  8, 10, 11,  8, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        3,  0,  9,  3,  9, 11, 11,  9, 10, -1, -1, -1, -1, -1, -1, -1,
+        0,  1, 10,  0, 10,  8,  8, 10, 11, -1, -1, -1, -1, -1, -1, -1,
+        3,  1, 10, 11,  3, 10, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        1,  2, 11,  1, 11,  9,  9, 11,  8, -1, -1, -1, -1, -1, -1, -1,
+        3,  0,  9,  3,  9, 11,  1,  2,  9,  2, 11,  9, -1, -1, -1, -1,
+        0,  2, 11,  8,  0, 11, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        3,  2, 11, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        2,  3,  8,  2,  8, 10, 10,  8,  9, -1, -1, -1, -1, -1, -1, -1,
+        9, 10,  2,  0,  9,  2, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        2,  3,  8,  2,  8, 10,  0,  1,  8,  1, 10,  8, -1, -1, -1, -1,
+        1, 10,  2, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        1,  3,  8,  9,  1,  8, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        0,  9,  1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        0,  3,  8, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+       -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1
+    };
+  }
+};
+
+#endif
