@@ -25,8 +25,12 @@ find_package(HDF5)
 include_directories(${HDF5_INCLUDE_DIRS})
 
 #----------------------------------------------------------------------
-set(CMAKE_C_COMPILER ${MPI_C_COMPILER})
-set(CMAKE_CXX_COMPILER ${MPI_CXX_COMPILER})
+if(QUILT_USE_CUDA)
+  set(CMAKE_CXX_COMPILER ${KOKKOS_DIR}/bin/nvcc_wrapper)
+endif()
+
+include_directories(${MPI_CXX_INCLUDE_PATH})
+set(CMAKE_CXX_COMPILE_FLAGS ${CMAKE_CXX_COMPILE_FLAGS} ${MPI_CXX_COMPILE_FLAGS})
 
 if(CMAKE_COMPILER_IS_GNUCXX)
   set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -pedantic -std=c++11 -fopenmp")
@@ -56,7 +60,7 @@ elseif(${HOSTNAME} MATCHES "^cori$")
 endif()
 
 #----------------------------------------------------------------------
-set(LIBRARIESLIST ${LAPACK_LIBRARIES} ${Boost_LIBRARIES} ${KOKKOS_LIBRARIES}
+set(LIBRARIESLIST ${LAPACK_LIBRARIES} ${Boost_LIBRARIES} ${KOKKOS_LIBRARIES} ${MPI_CXX_LIBRARIES}
                   ${SILO_LIBRARIES} ${HDF5_LIBRARIES} ${CMAKE_DL_LIBS})
 include_directories(${CMAKE_SOURCE_DIR})
 
