@@ -7,6 +7,14 @@
 #include "FDM/Inego.h"
 #include "GlobalVariables.h"
 
+#if defined(__CUDACC__)
+  #include <thrust/tuple.h>
+  namespace TUP=thrust;
+#else
+  #include <tuple>
+  namespace TUP=std;
+#endif
+
 // Templated on N[XYZ] for consistency.
 // However, the field variable should be provided +1 in all dimensions.
 // So use a K[XYZ] which equals N[XYZ]+1 to sweep the field variable
@@ -35,7 +43,7 @@ class Tricot {
     /* ---------------------------------------------------------------------- */
     /* ---------------------------------------------------------------------- */
     /* ---------------------------------------------------------------------- */
-    Tricot(ScalarFieldType F, double isolevel, size_t MX=KX, size_t MY=KY, size_t MZ=KZ) {
+    void Triangulate(ScalarFieldType F, double isolevel, size_t MX=KX, size_t MY=KY, size_t MZ=KZ) {
       assert(MX<=KX && MY<=KY && MZ<=KZ);
       assert(F.dimension_0()==KX*KY*KZ);
 
@@ -66,8 +74,8 @@ class Tricot {
 
       Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) {
           xEdg(n)=yEdg(n)=zEdg(n)=0;
-          size_t   i,j,k;
-          std::tie(i,j,k) = Inego<KX,KY,KZ>(n);
+          int      i,j,k;
+          TUP::tie(i,j,k) = Inego<KX,KY,KZ>(n);
           if( i<MX-1) {
             size_t n1     = Inego<KX,KY,KZ>(i+1, j  , k  );
             if( (F(n)<isolevel) != (F(n1)<isolevel) ) xEdg(n)=1;
@@ -120,8 +128,8 @@ class Tricot {
       vert_ratio=RatioType("vert_ratio", num_vertices);
 
       Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) {
-          size_t   i,j,k;
-          std::tie(i,j,k) = Inego<KX,KY,KZ>(n);
+          int      i,j,k;
+          TUP::tie(i,j,k) = Inego<KX,KY,KZ>(n);
           if( i<MX-1) {
             size_t n1     = Inego<KX,KY,KZ>(i+1, j  , k  );
             if( (F(n)<isolevel) != (F(n1)<isolevel) ) {
@@ -181,8 +189,8 @@ class Tricot {
       trngl=IndexType("trngl", num_triangles*3);
 
       Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) {
-          size_t   i,j,k;
-          std::tie(i,j,k) = Inego<KX,KY,KZ>(n);
+          int      i,j,k;
+          TUP::tie(i,j,k) = Inego<KX,KY,KZ>(n);
           if( i<MX-1 && j<MY-1 && k<MZ-1) {
             int e[12] = {
               xEdg(Inego<KX,KY,KZ>(i  , j  , k  )), // 0
@@ -305,44 +313,48 @@ class Tricot {
     void get_vertex_coordinates(std::vector<double> &xvVec,
                                 std::vector<double> &yvVec,
                                 std::vector<double> &zvVec) const {
-      RatioType xv("xv", num_vertices);
-      RatioType yv("yv", num_vertices);
-      RatioType zv("zv", num_vertices);
+      xvVec.resize(num_vertices);
+      yvVec.resize(num_vertices);
+      zvVec.resize(num_vertices);
+
+      IndexType::HostMirror vert_ilocHost =Kokkos::create_mirror_view(vert_iloc );
+      IndexType::HostMirror vert_jlocHost =Kokkos::create_mirror_view(vert_jloc );
+      IndexType::HostMirror vert_klocHost =Kokkos::create_mirror_view(vert_kloc );
+      IndexType::HostMirror vert_dirnHost =Kokkos::create_mirror_view(vert_dirn );
+      RatioType::HostMirror vert_ratioHost=Kokkos::create_mirror_view(vert_ratio);
+
+      Kokkos::deep_copy(vert_iloc , vert_ilocHost );
+      Kokkos::deep_copy(vert_jloc , vert_jlocHost );
+      Kokkos::deep_copy(vert_kloc , vert_klocHost );
+      Kokkos::deep_copy(vert_dirn , vert_dirnHost );
+      Kokkos::deep_copy(vert_ratio, vert_ratioHost);
+
       int i0=cartcomm.x.rank()*NX;
       int j0=cartcomm.y.rank()*NY;
       int k0=cartcomm.z.rank()*NZ;
-      Kokkos::parallel_for(num_vertices, KOKKOS_LAMBDA(const size_t& n) {
-        int i=vert_iloc(n);
-        int j=vert_jloc(n);
-        int k=vert_kloc(n);
-        if(vert_dirn(n)==XEDGE){
-          xv(n) =   vert_ratio(n) *grid.x(i0+i  ) +
-             (1.0 - vert_ratio(n))*grid.x(i0+i+1) ;
+      for(int n=0; n<num_vertices; n++) {
+        int i=vert_ilocHost(n);
+        int j=vert_jlocHost(n);
+        int k=vert_klocHost(n);
+        if(vert_dirnHost(n)==XEDGE){
+          xvVec[n] =   vert_ratioHost(n) *grid.x(i0+i  ) +
+                (1.0 - vert_ratioHost(n))*grid.x(i0+i+1) ;
         } else {
-          xv(n) = grid.x(i0+i);
+          xvVec[n] = grid.x(i0+i);
         }
-        if(vert_dirn(n)==YEDGE){
-          yv(n) =   vert_ratio(n) *grid.y(j0+j  ) +
-             (1.0 - vert_ratio(n))*grid.y(j0+j+1) ;
+        if(vert_dirnHost(n)==YEDGE){
+          yvVec[n] =   vert_ratioHost(n) *grid.y(j0+j  ) +
+                (1.0 - vert_ratioHost(n))*grid.y(j0+j+1) ;
         } else {
-          yv(n) = grid.y(j0+j);
+          yvVec[n] = grid.y(j0+j);
         }
-        if(vert_dirn(n)==ZEDGE){
-          zv(n) =   vert_ratio(n) *grid.z(k0+k  ) +
-             (1.0 - vert_ratio(n))*grid.z(k0+k+1) ;
+        if(vert_dirnHost(n)==ZEDGE){
+          zvVec[n] =   vert_ratioHost(n) *grid.z(k0+k  ) +
+                (1.0 - vert_ratioHost(n))*grid.z(k0+k+1) ;
         } else {
-          zv(n) = grid.z(k0+k);
+          zvVec[n] = grid.z(k0+k);
         }
-      } );
-      RatioType::HostMirror xvHost=Kokkos::create_mirror_view(xv);
-      RatioType::HostMirror yvHost=Kokkos::create_mirror_view(yv);
-      RatioType::HostMirror zvHost=Kokkos::create_mirror_view(zv);
-      Kokkos::deep_copy(xv   , xvHost);
-      Kokkos::deep_copy(yv   , yvHost);
-      Kokkos::deep_copy(zv   , zvHost);
-      xvVec=std::vector<double>(xvHost.ptr_on_device(), xvHost.ptr_on_device()+num_vertices);
-      yvVec=std::vector<double>(yvHost.ptr_on_device(), yvHost.ptr_on_device()+num_vertices);
-      zvVec=std::vector<double>(zvHost.ptr_on_device(), zvHost.ptr_on_device()+num_vertices);
+      }
       return;
     }
 

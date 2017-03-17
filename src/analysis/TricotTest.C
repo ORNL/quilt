@@ -61,7 +61,8 @@ int main(int argc, char *argv[]){
   if(cartcomm.x.rank()==px-1) MX=NX;
   if(cartcomm.y.rank()==py-1) MY=NY;
   if(cartcomm.z.rank()==pz-1) MZ=NZ;
-  Tricot<NX, NY, NZ> isosurf(G, 200.0, MX, MY, MZ);
+  Tricot<NX, NY, NZ> isosurf;
+  isosurf.Triangulate(G, 200.0, MX, MY, MZ);
   isosurf.write_silo();
 
   return(0);

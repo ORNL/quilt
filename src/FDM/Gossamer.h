@@ -5,17 +5,25 @@
 #include "FDM/Inego.h"
 #include "GlobalVariables.h"
 
+#if defined(__CUDACC__)
+  #include <thrust/tuple.h>
+  namespace TUP=thrust;
+#else
+  #include <tuple>
+  namespace TUP=std;
+#endif
+
 template<typename T,
-    size_t NX, size_t NY, size_t NZ, size_t GXL, size_t GXR, size_t GYL, size_t GYR, size_t GZL, size_t GZR>
+    int NX, int NY, int NZ, int GXL, int GXR, int GYL, int GYR, int GZL, int GZR>
 class Gossamer {
   public:
     typedef Kokkos::View<T *> ScalarFieldType;
-  private:
+  public:
     /* ---------------------------------------------------------------------- */
     static void fill_intrr(ScalarFieldType Fi, ScalarFieldType Fg){
       Kokkos::parallel_for(NX*NY*NZ, KOKKOS_LAMBDA (const size_t & n) {
-        size_t i, j, k;
-        std::tie(i, j, k) = Inego<NX        , NY        , NZ        ,    0,    0,    0>(n);
+        int      i, j, k;
+        TUP::tie(i, j, k) = Inego<NX        , NY        , NZ        ,    0,    0,    0>(n);
         size_t ng         = Inego<NX+GXL+GXR, NY+GYL+GYR, NZ+GZL+GZR, -GXL, -GYL, -GZL>(i, j, k);
         Fg(ng) = Fi(n);
       } );
@@ -28,8 +36,8 @@ class Gossamer {
       ScalarFieldType grsend("grsend", NGHOST);
       ScalarFieldType glrecv("glrecv", NGHOST);
       Kokkos::parallel_for(NGHOST, KOKKOS_LAMBDA (const size_t & n) {
-        size_t i, j, k;
-        std::tie(i, j, k) = Inego<   GXL    , NY        , NZ        ,    0,    0,    0>(n);
+        int      i, j, k;
+        TUP::tie(i, j, k) = Inego<   GXL    , NY        , NZ        ,    0,    0,    0>(n);
         size_t ng         = Inego<NX+GXL+GXR, NY+GYL+GYR, NZ+GZL+GZR, -GXL, -GYL, -GZL>(NX-GXL+i, j, k);
         grsend(n) = Fg(ng);
       } );
@@ -50,8 +58,8 @@ class Gossamer {
         Kokkos::deep_copy(glrecv,Hostglrecv);
       };
       Kokkos::parallel_for(NGHOST, KOKKOS_LAMBDA (const size_t & n) {
-        size_t i, j, k;
-        std::tie(i, j, k) = Inego<   GXL    , NY        , NZ        ,    0,    0,    0>(n);
+        int      i, j, k;
+        TUP::tie(i, j, k) = Inego<   GXL    , NY        , NZ        ,    0,    0,    0>(n);
         size_t ng         = Inego<NX+GXL+GXR, NY+GYL+GYR, NZ+GZL+GZR, -GXL, -GYL, -GZL>( -GXL+i, j, k);
         Fg(ng)=glrecv(n);
       } );
@@ -59,16 +67,16 @@ class Gossamer {
       if(!param.present("periodic_x") || param.getbool("periodic_x")) return;
       if(fill){
       Kokkos::parallel_for(NGHOST, KOKKOS_LAMBDA (const size_t & n) {
-        size_t i, j, k;
-        std::tie(i, j, k) = Inego<   GXL    , NY        , NZ        ,    0,    0,    0>(n);
+        int      i, j, k;
+        TUP::tie(i, j, k) = Inego<   GXL    , NY        , NZ        ,    0,    0,    0>(n);
         size_t ng         = Inego<NX+GXL+GXR, NY+GYL+GYR, NZ+GZL+GZR, -GXL, -GYL, -GZL>( -GXL+i, j, k);
         Fg(ng)=value;
       } );
       return;
       };
       Kokkos::parallel_for(NGHOST, KOKKOS_LAMBDA (const size_t & n) {
-        size_t i, j, k;
-        std::tie(i, j, k) = Inego<   GXL    , NY        , NZ        ,    0,    0,    0>(n);
+        int      i, j, k;
+        TUP::tie(i, j, k) = Inego<   GXL    , NY        , NZ        ,    0,    0,    0>(n);
         size_t ng         = Inego<NX+GXL+GXR, NY+GYL+GYR, NZ+GZL+GZR, -GXL, -GYL, -GZL>( -GXL+i, j, k);
         size_t ni         = Inego<NX+GXL+GXR, NY+GYL+GYR, NZ+GZL+GZR, -GXL, -GYL, -GZL>(      0, j, k);
         Fg(ng)=Fg(ni);
@@ -82,8 +90,8 @@ class Gossamer {
       ScalarFieldType glsend("glsend", NGHOST);
       ScalarFieldType grrecv("grrecv", NGHOST);
       Kokkos::parallel_for(NGHOST, KOKKOS_LAMBDA (const size_t & n) {
-        size_t i, j, k;
-        std::tie(i, j, k) = Inego<       GXR, NY        , NZ        ,    0,    0,    0>(n);
+        int      i, j, k;
+        TUP::tie(i, j, k) = Inego<       GXR, NY        , NZ        ,    0,    0,    0>(n);
         size_t ng         = Inego<NX+GXL+GXR, NY+GYL+GYR, NZ+GZL+GZR, -GXL, -GYL, -GZL>(       i, j, k);
         glsend(n) = Fg(ng);
       } );
@@ -104,8 +112,8 @@ class Gossamer {
         Kokkos::deep_copy(grrecv,Hostgrrecv);
       };
       Kokkos::parallel_for(NGHOST, KOKKOS_LAMBDA (const size_t & n) {
-        size_t i, j, k;
-        std::tie(i, j, k) = Inego<       GXR, NY        , NZ        ,    0,    0,    0>(n);
+        int      i, j, k;
+        TUP::tie(i, j, k) = Inego<       GXR, NY        , NZ        ,    0,    0,    0>(n);
         size_t ng         = Inego<NX+GXL+GXR, NY+GYL+GYR, NZ+GZL+GZR, -GXL, -GYL, -GZL>(NX+    i, j, k);
         Fg(ng)=grrecv(n);
       } );
@@ -113,16 +121,16 @@ class Gossamer {
       if(!param.present("periodic_x") || param.getbool("periodic_x")) return;
       if(fill){
       Kokkos::parallel_for(NGHOST, KOKKOS_LAMBDA (const size_t & n) {
-        size_t i, j, k;
-        std::tie(i, j, k) = Inego<       GXR, NY        , NZ        ,    0,    0,    0>(n);
+        int      i, j, k;
+        TUP::tie(i, j, k) = Inego<       GXR, NY        , NZ        ,    0,    0,    0>(n);
         size_t ng         = Inego<NX+GXL+GXR, NY+GYL+GYR, NZ+GZL+GZR, -GXL, -GYL, -GZL>(NX+    i, j, k);
         Fg(ng)=value;
       } );
       return;
       };
       Kokkos::parallel_for(NGHOST, KOKKOS_LAMBDA (const size_t & n) {
-        size_t i, j, k;
-        std::tie(i, j, k) = Inego<       GXR, NY        , NZ        ,    0,    0,    0>(n);
+        int      i, j, k;
+        TUP::tie(i, j, k) = Inego<       GXR, NY        , NZ        ,    0,    0,    0>(n);
         size_t ng         = Inego<NX+GXL+GXR, NY+GYL+GYR, NZ+GZL+GZR, -GXL, -GYL, -GZL>(NX+    i, j, k);
         size_t ni         = Inego<NX+GXL+GXR, NY+GYL+GYR, NZ+GZL+GZR, -GXL, -GYL, -GZL>(NX-    1, j, k);
         Fg(ng)=Fg(ni);
@@ -136,8 +144,8 @@ class Gossamer {
       ScalarFieldType grsend("grsend", NGHOST);
       ScalarFieldType glrecv("glrecv", NGHOST);
       Kokkos::parallel_for(NGHOST, KOKKOS_LAMBDA (const size_t & n) {
-        size_t i, j, k;
-        std::tie(i, j, k) = Inego<NX+GXL+GXR,    GYL    , NZ        , -GXL,    0,    0>(n);
+        int      i, j, k;
+        TUP::tie(i, j, k) = Inego<NX+GXL+GXR,    GYL    , NZ        , -GXL,    0,    0>(n);
         size_t ng         = Inego<NX+GXL+GXR, NY+GYL+GYR, NZ+GZL+GZR, -GXL, -GYL, -GZL>(i, NY-GYL+j, k);
         grsend(n) = Fg(ng);
       } );
@@ -158,8 +166,8 @@ class Gossamer {
         Kokkos::deep_copy(glrecv,Hostglrecv);
       };
       Kokkos::parallel_for(NGHOST, KOKKOS_LAMBDA (const size_t & n) {
-        size_t i, j, k;
-        std::tie(i, j, k) = Inego<NX+GXL+GXR,    GYL    , NZ        , -GXL,    0,    0>(n);
+        int      i, j, k;
+        TUP::tie(i, j, k) = Inego<NX+GXL+GXR,    GYL    , NZ        , -GXL,    0,    0>(n);
         size_t ng         = Inego<NX+GXL+GXR, NY+GYL+GYR, NZ+GZL+GZR, -GXL, -GYL, -GZL>(i, -GYL+j, k);
         Fg(ng)=glrecv(n);
       } );
@@ -167,16 +175,16 @@ class Gossamer {
       if(!param.present("periodic_y") || param.getbool("periodic_y")) return;
       if(fill){
       Kokkos::parallel_for(NGHOST, KOKKOS_LAMBDA (const size_t & n) {
-        size_t i, j, k;
-        std::tie(i, j, k) = Inego<NX+GXL+GXR,    GYL    , NZ        , -GXL,    0,    0>(n);
+        int      i, j, k;
+        TUP::tie(i, j, k) = Inego<NX+GXL+GXR,    GYL    , NZ        , -GXL,    0,    0>(n);
         size_t ng         = Inego<NX+GXL+GXR, NY+GYL+GYR, NZ+GZL+GZR, -GXL, -GYL, -GZL>(i, -GYL+j, k);
         Fg(ng)=value;
       } );
       return;
       };
       Kokkos::parallel_for(NGHOST, KOKKOS_LAMBDA (const size_t & n) {
-        size_t i, j, k;
-        std::tie(i, j, k) = Inego<NX+GXL+GXR,    GYL    , NZ        , -GXL,    0,    0>(n);
+        int      i, j, k;
+        TUP::tie(i, j, k) = Inego<NX+GXL+GXR,    GYL    , NZ        , -GXL,    0,    0>(n);
         size_t ng         = Inego<NX+GXL+GXR, NY+GYL+GYR, NZ+GZL+GZR, -GXL, -GYL, -GZL>(i, -GYL+j, k);
         size_t ni         = Inego<NX+GXL+GXR, NY+GYL+GYR, NZ+GZL+GZR, -GXL, -GYL, -GZL>(i,      0, k);
         Fg(ng)=Fg(ni);
@@ -190,8 +198,8 @@ class Gossamer {
       ScalarFieldType glsend("glsend", NGHOST);
       ScalarFieldType grrecv("grrecv", NGHOST);
       Kokkos::parallel_for(NGHOST, KOKKOS_LAMBDA (const size_t & n) {
-        size_t i, j, k;
-        std::tie(i, j, k) = Inego<NX+GXL+GXR,        GYR, NZ        , -GXL,    0,    0>(n);
+        int      i, j, k;
+        TUP::tie(i, j, k) = Inego<NX+GXL+GXR,        GYR, NZ        , -GXL,    0,    0>(n);
         size_t ng         = Inego<NX+GXL+GXR, NY+GYL+GYR, NZ+GZL+GZR, -GXL, -GYL, -GZL>(i,        j, k);
         glsend(n) = Fg(ng);
       } );
@@ -212,8 +220,8 @@ class Gossamer {
         Kokkos::deep_copy(grrecv,Hostgrrecv);
       };
       Kokkos::parallel_for(NGHOST, KOKKOS_LAMBDA (const size_t & n) {
-        size_t i, j, k;
-        std::tie(i, j, k) = Inego<NX+GXL+GXR,        GYR, NZ        , -GXL,    0,    0>(n);
+        int      i, j, k;
+        TUP::tie(i, j, k) = Inego<NX+GXL+GXR,        GYR, NZ        , -GXL,    0,    0>(n);
         size_t ng         = Inego<NX+GXL+GXR, NY+GYL+GYR, NZ+GZL+GZR, -GXL, -GYL, -GZL>(i, NY+    j, k);
         Fg(ng)=grrecv(n);
       } );
@@ -221,16 +229,16 @@ class Gossamer {
       if(!param.present("periodic_y") || param.getbool("periodic_y")) return;
       if(fill){
       Kokkos::parallel_for(NGHOST, KOKKOS_LAMBDA (const size_t & n) {
-        size_t i, j, k;
-        std::tie(i, j, k) = Inego<NX+GXL+GXR,        GYR, NZ        , -GXL,    0,    0>(n);
+        int      i, j, k;
+        TUP::tie(i, j, k) = Inego<NX+GXL+GXR,        GYR, NZ        , -GXL,    0,    0>(n);
         size_t ng         = Inego<NX+GXL+GXR, NY+GYL+GYR, NZ+GZL+GZR, -GXL, -GYL, -GZL>(i, NY+    j, k);
         Fg(ng)=value;
       } );
       return;
       };
       Kokkos::parallel_for(NGHOST, KOKKOS_LAMBDA (const size_t & n) {
-        size_t i, j, k;
-        std::tie(i, j, k) = Inego<NX+GXL+GXR,        GYR, NZ        , -GXL,    0,    0>(n);
+        int      i, j, k;
+        TUP::tie(i, j, k) = Inego<NX+GXL+GXR,        GYR, NZ        , -GXL,    0,    0>(n);
         size_t ng         = Inego<NX+GXL+GXR, NY+GYL+GYR, NZ+GZL+GZR, -GXL, -GYL, -GZL>(i, NY+    j, k);
         size_t ni         = Inego<NX+GXL+GXR, NY+GYL+GYR, NZ+GZL+GZR, -GXL, -GYL, -GZL>(i, NY-    1, k);
         Fg(ng)=Fg(ni);
@@ -244,8 +252,8 @@ class Gossamer {
       ScalarFieldType grsend("grsend", NGHOST);
       ScalarFieldType glrecv("glrecv", NGHOST);
       Kokkos::parallel_for(NGHOST, KOKKOS_LAMBDA (const size_t & n) {
-        size_t i, j, k;
-        std::tie(i, j, k) = Inego<NX+GXL+GXR, NY+GYL+GYR,    GZL    , -GXL, -GYL,    0>(n);
+        int      i, j, k;
+        TUP::tie(i, j, k) = Inego<NX+GXL+GXR, NY+GYL+GYR,    GZL    , -GXL, -GYL,    0>(n);
         size_t ng         = Inego<NX+GXL+GXR, NY+GYL+GYR, NZ+GZL+GZR, -GXL, -GYL, -GZL>(i, j, NZ-GZL+k);
         grsend(n) = Fg(ng);
       } );
@@ -266,8 +274,8 @@ class Gossamer {
         Kokkos::deep_copy(glrecv,Hostglrecv);
       };
       Kokkos::parallel_for(NGHOST, KOKKOS_LAMBDA (const size_t & n) {
-        size_t i, j, k;
-        std::tie(i, j, k) = Inego<NX+GXL+GXR, NY+GYL+GYR,    GZL    , -GXL, -GYL,    0>(n);
+        int      i, j, k;
+        TUP::tie(i, j, k) = Inego<NX+GXL+GXR, NY+GYL+GYR,    GZL    , -GXL, -GYL,    0>(n);
         size_t ng         = Inego<NX+GXL+GXR, NY+GYL+GYR, NZ+GZL+GZR, -GXL, -GYL, -GZL>(i, j,   -GZL+k);
         Fg(ng)=glrecv(n);
       } );
@@ -275,16 +283,16 @@ class Gossamer {
       if(!param.present("periodic_z") || param.getbool("periodic_z")) return;
       if(fill){
       Kokkos::parallel_for(NGHOST, KOKKOS_LAMBDA (const size_t & n) {
-        size_t i, j, k;
-        std::tie(i, j, k) = Inego<NX+GXL+GXR, NY+GYL+GYR,    GZL    , -GXL, -GYL,    0>(n);
+        int      i, j, k;
+        TUP::tie(i, j, k) = Inego<NX+GXL+GXR, NY+GYL+GYR,    GZL    , -GXL, -GYL,    0>(n);
         size_t ng         = Inego<NX+GXL+GXR, NY+GYL+GYR, NZ+GZL+GZR, -GXL, -GYL, -GZL>(i, j,   -GZL+k);
         Fg(ng)=value;
       } );
       return;
       };
       Kokkos::parallel_for(NGHOST, KOKKOS_LAMBDA (const size_t & n) {
-        size_t i, j, k;
-        std::tie(i, j, k) = Inego<NX+GXL+GXR, NY+GYL+GYR,    GZL    , -GXL, -GYL,    0>(n);
+        int      i, j, k;
+        TUP::tie(i, j, k) = Inego<NX+GXL+GXR, NY+GYL+GYR,    GZL    , -GXL, -GYL,    0>(n);
         size_t ng         = Inego<NX+GXL+GXR, NY+GYL+GYR, NZ+GZL+GZR, -GXL, -GYL, -GZL>(i, j,   -GZL+k);
         size_t ni         = Inego<NX+GXL+GXR, NY+GYL+GYR, NZ+GZL+GZR, -GXL, -GYL, -GZL>(i, j,        0);
         Fg(ng)=Fg(ni);
@@ -298,8 +306,8 @@ class Gossamer {
       ScalarFieldType glsend("glsend", NGHOST);
       ScalarFieldType grrecv("grrecv", NGHOST);
       Kokkos::parallel_for(NGHOST, KOKKOS_LAMBDA (const size_t & n) {
-        size_t i, j, k;
-        std::tie(i, j, k) = Inego<NX+GXL+GXR, NY+GYL+GYR,        GZR, -GXL, -GYL,    0>(n);
+        int      i, j, k;
+        TUP::tie(i, j, k) = Inego<NX+GXL+GXR, NY+GYL+GYR,        GZR, -GXL, -GYL,    0>(n);
         size_t ng         = Inego<NX+GXL+GXR, NY+GYL+GYR, NZ+GZL+GZR, -GXL, -GYL, -GZL>(i, j,        k);
         glsend(n) = Fg(ng);
       } );
@@ -320,8 +328,8 @@ class Gossamer {
         Kokkos::deep_copy(grrecv,Hostgrrecv);
       };
       Kokkos::parallel_for(NGHOST, KOKKOS_LAMBDA (const size_t & n) {
-        size_t i, j, k;
-        std::tie(i, j, k) = Inego<NX+GXL+GXR, NY+GYL+GYR,        GZR, -GXL, -GYL,    0>(n);
+        int      i, j, k;
+        TUP::tie(i, j, k) = Inego<NX+GXL+GXR, NY+GYL+GYR,        GZR, -GXL, -GYL,    0>(n);
         size_t ng         = Inego<NX+GXL+GXR, NY+GYL+GYR, NZ+GZL+GZR, -GXL, -GYL, -GZL>(i, j, NZ+    k);
         Fg(ng)=grrecv(n);
       } );
@@ -329,16 +337,16 @@ class Gossamer {
       if(!param.present("periodic_z") || param.getbool("periodic_z")) return;
       if(fill){
       Kokkos::parallel_for(NGHOST, KOKKOS_LAMBDA (const size_t & n) {
-        size_t i, j, k;
-        std::tie(i, j, k) = Inego<NX+GXL+GXR, NY+GYL+GYR,        GZR, -GXL, -GYL,    0>(n);
+        int      i, j, k;
+        TUP::tie(i, j, k) = Inego<NX+GXL+GXR, NY+GYL+GYR,        GZR, -GXL, -GYL,    0>(n);
         size_t ng         = Inego<NX+GXL+GXR, NY+GYL+GYR, NZ+GZL+GZR, -GXL, -GYL, -GZL>(i, j,NZ+     k);
         Fg(ng)=value;
       } );
       return;
       };
       Kokkos::parallel_for(NGHOST, KOKKOS_LAMBDA (const size_t & n) {
-        size_t i, j, k;
-        std::tie(i, j, k) = Inego<NX+GXL+GXR, NY+GYL+GYR,        GZR, -GXL, -GYL,    0>(n);
+        int      i, j, k;
+        TUP::tie(i, j, k) = Inego<NX+GXL+GXR, NY+GYL+GYR,        GZR, -GXL, -GYL,    0>(n);
         size_t ng         = Inego<NX+GXL+GXR, NY+GYL+GYR, NZ+GZL+GZR, -GXL, -GYL, -GZL>(i, j,NZ+     k);
         size_t ni         = Inego<NX+GXL+GXR, NY+GYL+GYR, NZ+GZL+GZR, -GXL, -GYL, -GZL>(i, j,NZ-     1);
         Fg(ng)=Fg(ni);

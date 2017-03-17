@@ -8,6 +8,14 @@
 #include "FDM/Denim.h"
 #include "CentDerv2.h"
 
+#if defined(__CUDACC__)
+  #include <thrust/tuple.h>
+  namespace TUP=thrust;
+#else
+  #include <tuple>
+  namespace TUP=std;
+#endif
+
 template<size_t NX, size_t NY, size_t NZ>
 class Ikat {
   private:
@@ -44,7 +52,8 @@ class Ikat {
             param.present("periodic_y") && !param.getbool("periodic_y")) MY=NY;
       if(cartcomm.z.rank()==cartcomm.z.size()-1 && 
             param.present("periodic_z") && !param.getbool("periodic_z")) MZ=NZ;
-      Tricot<NX, NY, NZ> isosurf(FG, isolevel, MX, MY, MZ);
+      Tricot<NX, NY, NZ> isosurf;
+      isosurf.Triangulate(FG, isolevel, MX, MY, MZ);
 
       Kokkos::View<bool *> BI("BI", NI);
       {
@@ -53,8 +62,8 @@ class Ikat {
       isosurf.mark_bounding_nodes(BG);
       Gossamer<bool, NX+1, NY+1, NZ+1, 1, 0, 1, 0, 1, 0>::fill_ghost(BG, BH, true, false);
       Kokkos::parallel_for(NI, KOKKOS_LAMBDA (const size_t& n){
-          size_t   i, j, k;
-          std::tie(i, j, k) =   Inego<NX  , NY  , NZ              >(n            ) ;
+          int      i, j, k;
+          TUP::tie(i, j, k) =   Inego<NX  , NY  , NZ              >(n            ) ;
           size_t          m =   Inego<NX+2, NY+2, NZ+2, -1, -1, -1>(i  , j  , k  ) ;
                       BI(n) =BH(Inego<NX+2, NY+2, NZ+2, -1, -1, -1>(i  , j  , k  ));
           if(i==0   ) BI(n)|=BH(Inego<NX+2, NY+2, NZ+2, -1, -1, -1>(i-1, j  , k  ));
@@ -85,8 +94,8 @@ class Ikat {
         ScalarFieldType DH("DH", NH);
         Gossamer<double, NX, NY, NZ, 1, 1, 1, 1, 1, 1>::fill_ghost(DI, DH, true, dinf);
         Kokkos::parallel_for(NI, KOKKOS_LAMBDA (const size_t& n) { if(!BI(n)) {
-            size_t   i, j, k;
-            std::tie(i, j, k) =   Inego<NX  , NY  , NZ              >(n            ) ;
+            int      i, j, k;
+            TUP::tie(i, j, k) =   Inego<NX  , NY  , NZ              >(n            ) ;
             size_t        mxl =   Inego<NX+2, NY+2, NZ+2, -1, -1, -1>(i-1, j  , k  ) ;
             size_t        mxr =   Inego<NX+2, NY+2, NZ+2, -1, -1, -1>(i+1, j  , k  ) ;
             size_t        myl =   Inego<NX+2, NY+2, NZ+2, -1, -1, -1>(i  , j-1, k  ) ;
@@ -120,8 +129,8 @@ class Ikat {
             DI(n)=newd;
         } } );
         Kokkos::parallel_reduce(NI, KOKKOS_LAMBDA (const size_t& n, int& update) {
-            size_t   i, j, k;
-            std::tie(i, j, k) =   Inego<NX  , NY  , NZ              >(n      ) ;
+            int      i, j, k;
+            TUP::tie(i, j, k) =   Inego<NX  , NY  , NZ              >(n      ) ;
             size_t          m =   Inego<NX+2, NY+2, NZ+2, -1, -1, -1>(i, j, k) ;
             if(DI(n)<DH(m)-dtol && !BI(n) ) {
               DH(m)=DI(n);
