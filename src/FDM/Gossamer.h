@@ -31,7 +31,11 @@ class Gossamer {
     /* ---------------------------------------------------------------------- */
     /* ---------------------------------------------------------------------- */
     /* ---------------------------------------------------------------------- */
-    static void fill_xleft(ScalarFieldType Fg, const bool fill, const T value){
+    template<class S=void>
+    static typename std::enable_if<(GXL==0), S>::type fill_xleft(ScalarFieldType Fg, const bool fill, const T value){ }
+
+    template<class S=void>
+    static typename std::enable_if<(GXL!=0), S>::type fill_xleft(ScalarFieldType Fg, const bool fill, const T value){
       size_t NGHOST=(   GXL    )*(NY        )*(NZ        );
       ScalarFieldType grsend("grsend", NGHOST);
       ScalarFieldType glrecv("glrecv", NGHOST);
@@ -85,7 +89,11 @@ class Gossamer {
     /* ---------------------------------------------------------------------- */
     /* ---------------------------------------------------------------------- */
     /* ---------------------------------------------------------------------- */
-    static void fill_xrght(ScalarFieldType Fg, const bool fill, const T value){
+    template<class S=void>
+    static typename std::enable_if<(GXR==0), S>::type fill_xrght(ScalarFieldType Fg, const bool fill, const T value){ }
+
+    template<class S=void>
+    static typename std::enable_if<(GXR!=0), S>::type fill_xrght(ScalarFieldType Fg, const bool fill, const T value){
       size_t NGHOST=(       GXR)*(NY        )*(NZ        );
       ScalarFieldType glsend("glsend", NGHOST);
       ScalarFieldType grrecv("grrecv", NGHOST);
@@ -139,7 +147,11 @@ class Gossamer {
     /* ---------------------------------------------------------------------- */
     /* ---------------------------------------------------------------------- */
     /* ---------------------------------------------------------------------- */
-    static void fill_yleft(ScalarFieldType Fg, const bool fill, const T value){
+    template<class S=void>
+    static typename std::enable_if<(GYL==0), S>::type fill_yleft(ScalarFieldType Fg, const bool fill, const T value){ }
+
+    template<class S=void>
+    static typename std::enable_if<(GYL!=0), S>::type fill_yleft(ScalarFieldType Fg, const bool fill, const T value){
       size_t NGHOST=(NX+GXL+GXR)*(   GYL    )*(NZ        );
       ScalarFieldType grsend("grsend", NGHOST);
       ScalarFieldType glrecv("glrecv", NGHOST);
@@ -193,7 +205,11 @@ class Gossamer {
     /* ---------------------------------------------------------------------- */
     /* ---------------------------------------------------------------------- */
     /* ---------------------------------------------------------------------- */
-    static void fill_yrght(ScalarFieldType Fg, const bool fill, const T value){
+    template<class S=void>
+    static typename std::enable_if<(GYR==0), S>::type fill_yrght(ScalarFieldType Fg, const bool fill, const T value){ }
+
+    template<class S=void>
+    static typename std::enable_if<(GYR!=0), S>::type fill_yrght(ScalarFieldType Fg, const bool fill, const T value){
       size_t NGHOST=(NX+GXL+GXR)*(   GYR    )*(NZ        );
       ScalarFieldType glsend("glsend", NGHOST);
       ScalarFieldType grrecv("grrecv", NGHOST);
@@ -247,7 +263,11 @@ class Gossamer {
     /* ---------------------------------------------------------------------- */
     /* ---------------------------------------------------------------------- */
     /* ---------------------------------------------------------------------- */
-    static void fill_zleft(ScalarFieldType Fg, const bool fill, const T value){
+    template<class S=void>
+    static typename std::enable_if<(GZL==0), S>::type fill_zleft(ScalarFieldType Fg, const bool fill, const T value){ }
+
+    template<class S=void>
+    static typename std::enable_if<(GZL!=0), S>::type fill_zleft(ScalarFieldType Fg, const bool fill, const T value){
       size_t NGHOST=(NX+GXL+GXR)*(NY+GYL+GYR)*(   GZL    );
       ScalarFieldType grsend("grsend", NGHOST);
       ScalarFieldType glrecv("glrecv", NGHOST);
@@ -301,7 +321,11 @@ class Gossamer {
     /* ---------------------------------------------------------------------- */
     /* ---------------------------------------------------------------------- */
     /* ---------------------------------------------------------------------- */
-    static void fill_zrght(ScalarFieldType Fg, const bool fill, const T value){
+    template<class S=void>
+    static typename std::enable_if<(GZR==0), S>::type fill_zrght(ScalarFieldType Fg, const bool fill, const T value){ }
+
+    template<class S=void>
+    static typename std::enable_if<(GZR!=0), S>::type fill_zrght(ScalarFieldType Fg, const bool fill, const T value){
       size_t NGHOST=(NX+GXL+GXR)*(NY+GYL+GYR)*(       GZR);
       ScalarFieldType glsend("glsend", NGHOST);
       ScalarFieldType grrecv("grrecv", NGHOST);

@@ -42,6 +42,9 @@ int main(int argc, char *argv[]){
 
   double *Fa=new double[NPG];
   Yarn::ScalarFieldToFortranArray (NPG, Fa, FG);
+
+  Kokkos::finalize();
+
   Pique<double> Fq(Fa, NXG, NYG, NZG, 1, -GXL, -GYL, -GZL, 0);
    double xl=grid.x(cartcomm.x.size()*NX)-grid.x(0);
    double yl=grid.y(cartcomm.y.size()*NY)-grid.y(0);
