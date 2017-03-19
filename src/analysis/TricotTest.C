@@ -65,6 +65,7 @@ int main(int argc, char *argv[]){
   isosurf.Triangulate(G, 200.0, MX, MY, MZ);
   isosurf.write_silo();
 
+  Kokkos::finalize();
   return(0);
 }
 

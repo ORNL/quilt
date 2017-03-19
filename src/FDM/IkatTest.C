@@ -72,6 +72,7 @@ int main(int argc, char *argv[]){
   fclose(bovfile);
   }
 
+  Kokkos::finalize();
   return(0);
 }
 

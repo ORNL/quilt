@@ -33,10 +33,10 @@ class Tricot {
     int num_vertices;
     int num_triangles;
     IndexType vert_iloc, vert_jloc, vert_kloc, vert_dirn;
-    RatioType vert_ratio;
+    RatioType vert_rato;
     IndexType trngl;
 
-    const int XEDGE=1, YEDGE=2, ZEDGE=3;
+    static const int XEDGE=1, YEDGE=2, ZEDGE=3;
 
   public:
     Tricot() : num_vertices(0), num_triangles(0) {}
@@ -121,11 +121,11 @@ class Tricot {
           zEdg(n)+=num_xvert+num_yvert;
       } );
 
-      vert_iloc =IndexType("vert_iloc" , num_vertices);
-      vert_jloc =IndexType("vert_jloc" , num_vertices);
-      vert_kloc =IndexType("vert_kloc" , num_vertices);
-      vert_dirn =IndexType("vert_dirn" , num_vertices);
-      vert_ratio=RatioType("vert_ratio", num_vertices);
+      IndexType locl_iloc=vert_iloc=IndexType("vert_iloc", num_vertices);
+      IndexType locl_jloc=vert_jloc=IndexType("vert_jloc", num_vertices);
+      IndexType locl_kloc=vert_kloc=IndexType("vert_kloc", num_vertices);
+      IndexType locl_dirn=vert_dirn=IndexType("vert_dirn", num_vertices);
+      RatioType locl_rato=vert_rato=RatioType("vert_rato", num_vertices);
 
       Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) {
           int      i,j,k;
@@ -134,33 +134,33 @@ class Tricot {
             size_t n1     = Inego<KX,KY,KZ>(i+1, j  , k  );
             if( (F(n)<isolevel) != (F(n1)<isolevel) ) {
               int m=xEdg(n);
-              vert_iloc(m)=i;
-              vert_jloc(m)=j;
-              vert_kloc(m)=k;
-              vert_dirn(m)=XEDGE;
-              vert_ratio(m)=(F(n1)-isolevel)/(F(n1)-F(n));
+              locl_iloc(m)=i;
+              locl_jloc(m)=j;
+              locl_kloc(m)=k;
+              locl_dirn(m)=XEDGE;
+              locl_rato(m)=(F(n1)-isolevel)/(F(n1)-F(n));
             }
           }
           if( j<MY-1) {
             size_t n1     = Inego<KX,KY,KZ>(i  , j+1, k  );
             if( (F(n)<isolevel) != (F(n1)<isolevel) ) {
               int m=yEdg(n);
-              vert_iloc(m)=i;
-              vert_jloc(m)=j;
-              vert_kloc(m)=k;
-              vert_dirn(m)=YEDGE;
-              vert_ratio(m)=(F(n1)-isolevel)/(F(n1)-F(n));
+              locl_iloc(m)=i;
+              locl_jloc(m)=j;
+              locl_kloc(m)=k;
+              locl_dirn(m)=YEDGE;
+              locl_rato(m)=(F(n1)-isolevel)/(F(n1)-F(n));
             }
           }
           if( k<MZ-1) {
             size_t n1     = Inego<KX,KY,KZ>(i  , j  , k+1);
             if( (F(n)<isolevel) != (F(n1)<isolevel) ) {
               int m=zEdg(n);
-              vert_iloc(m)=i;
-              vert_jloc(m)=j;
-              vert_kloc(m)=k;
-              vert_dirn(m)=ZEDGE;
-              vert_ratio(m)=(F(n1)-isolevel)/(F(n1)-F(n));
+              locl_iloc(m)=i;
+              locl_jloc(m)=j;
+              locl_kloc(m)=k;
+              locl_dirn(m)=ZEDGE;
+              locl_rato(m)=(F(n1)-isolevel)/(F(n1)-F(n));
             }
           }
           nTrg(n)=0;
@@ -186,7 +186,7 @@ class Tricot {
           upd+=tSwp(n);
       } );
 
-      trngl=IndexType("trngl", num_triangles*3);
+      IndexType locl_trngl=trngl=IndexType("trngl", num_triangles*3);
 
       Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) {
           int      i,j,k;
@@ -207,7 +207,7 @@ class Tricot {
               zEdg(Inego<KX,KY,KZ>(i  , j+1, k  ))  //11
             };
             for(int m=0; m<3*triCount(nCub(n)); m++){
-              trngl(nTrg(n)*3+m)=e[triTable(nCub(n)*16+m)];
+              locl_trngl(nTrg(n)*3+m)=e[triTable(nCub(n)*16+m)];
             }
           }
       } );
@@ -233,7 +233,7 @@ class Tricot {
           std::vector<double> xvVec, yvVec, zvVec;
           get_vertex_coordinates(xvVec, yvVec, zvVec);
           IndexType::HostMirror trHost=Kokkos::create_mirror_view(trngl);
-          Kokkos::deep_copy(trngl, trHost);
+          Kokkos::deep_copy(trHost, trngl);
           std::vector<int> trVec(trHost.ptr_on_device(), trHost.ptr_on_device()+3*num_triangles);
           cartcomm.yz.send(0, 48, xvVec);
           cartcomm.yz.send(0, 49, yvVec);
@@ -248,7 +248,7 @@ class Tricot {
           if(num_vertices==0) continue;
           get_vertex_coordinates(xvVec, yvVec, zvVec);
           IndexType::HostMirror trHost=Kokkos::create_mirror_view(trngl);
-          Kokkos::deep_copy(trngl, trHost);
+          Kokkos::deep_copy(trHost, trngl);
           trVec=std::vector<int>(trHost.ptr_on_device(), trHost.ptr_on_device()+3*num_triangles);
           num_v2=num_vertices;
           num_t2=num_triangles;
@@ -291,17 +291,24 @@ class Tricot {
       return;
     }
 
+    /* ---------------------------------------------------------------------- */
+    /* ---------------------------------------------------------------------- */
+    /* ---------------------------------------------------------------------- */
     void mark_bounding_nodes(Kokkos::View<bool *> B){
       assert(B.dimension_0()==KX*KY*KZ);
       Kokkos::parallel_for(KX*KY*KZ, KOKKOS_LAMBDA(const size_t& n) { B(n)=false; } );
+      IndexType locl_iloc=vert_iloc;
+      IndexType locl_jloc=vert_jloc;
+      IndexType locl_kloc=vert_kloc;
+      IndexType locl_dirn=vert_dirn;
       Kokkos::parallel_for(num_vertices, KOKKOS_LAMBDA(const size_t& n) {
-        int i=vert_iloc(n);
-        int j=vert_jloc(n);
-        int k=vert_kloc(n);
+        int i=locl_iloc(n);
+        int j=locl_jloc(n);
+        int k=locl_kloc(n);
                                 B(Inego<KX,KY,KZ>(i  , j  , k  ))=true;
-        if(vert_dirn(n)==XEDGE) B(Inego<KX,KY,KZ>(i+1, j  , k  ))=true;
-        if(vert_dirn(n)==YEDGE) B(Inego<KX,KY,KZ>(i  , j+1, k  ))=true;
-        if(vert_dirn(n)==ZEDGE) B(Inego<KX,KY,KZ>(i  , j  , k+1))=true;
+        if(locl_dirn(n)==XEDGE) B(Inego<KX,KY,KZ>(i+1, j  , k  ))=true;
+        if(locl_dirn(n)==YEDGE) B(Inego<KX,KY,KZ>(i  , j+1, k  ))=true;
+        if(locl_dirn(n)==ZEDGE) B(Inego<KX,KY,KZ>(i  , j  , k+1))=true;
       } );
       return;
     }
@@ -317,17 +324,17 @@ class Tricot {
       yvVec.resize(num_vertices);
       zvVec.resize(num_vertices);
 
-      IndexType::HostMirror vert_ilocHost =Kokkos::create_mirror_view(vert_iloc );
-      IndexType::HostMirror vert_jlocHost =Kokkos::create_mirror_view(vert_jloc );
-      IndexType::HostMirror vert_klocHost =Kokkos::create_mirror_view(vert_kloc );
-      IndexType::HostMirror vert_dirnHost =Kokkos::create_mirror_view(vert_dirn );
-      RatioType::HostMirror vert_ratioHost=Kokkos::create_mirror_view(vert_ratio);
+      IndexType::HostMirror vert_ilocHost =Kokkos::create_mirror_view(vert_iloc);
+      IndexType::HostMirror vert_jlocHost =Kokkos::create_mirror_view(vert_jloc);
+      IndexType::HostMirror vert_klocHost =Kokkos::create_mirror_view(vert_kloc);
+      IndexType::HostMirror vert_dirnHost =Kokkos::create_mirror_view(vert_dirn);
+      RatioType::HostMirror vert_ratoHost =Kokkos::create_mirror_view(vert_rato);
 
-      Kokkos::deep_copy(vert_iloc , vert_ilocHost );
-      Kokkos::deep_copy(vert_jloc , vert_jlocHost );
-      Kokkos::deep_copy(vert_kloc , vert_klocHost );
-      Kokkos::deep_copy(vert_dirn , vert_dirnHost );
-      Kokkos::deep_copy(vert_ratio, vert_ratioHost);
+      Kokkos::deep_copy(vert_ilocHost, vert_iloc);
+      Kokkos::deep_copy(vert_jlocHost, vert_jloc);
+      Kokkos::deep_copy(vert_klocHost, vert_kloc);
+      Kokkos::deep_copy(vert_dirnHost, vert_dirn);
+      Kokkos::deep_copy(vert_ratoHost, vert_rato);
 
       int i0=cartcomm.x.rank()*NX;
       int j0=cartcomm.y.rank()*NY;
@@ -337,20 +344,20 @@ class Tricot {
         int j=vert_jlocHost(n);
         int k=vert_klocHost(n);
         if(vert_dirnHost(n)==XEDGE){
-          xvVec[n] =   vert_ratioHost(n) *grid.x(i0+i  ) +
-                (1.0 - vert_ratioHost(n))*grid.x(i0+i+1) ;
+          xvVec[n] =   vert_ratoHost(n) *grid.x(i0+i  ) +
+                (1.0 - vert_ratoHost(n))*grid.x(i0+i+1) ;
         } else {
           xvVec[n] = grid.x(i0+i);
         }
         if(vert_dirnHost(n)==YEDGE){
-          yvVec[n] =   vert_ratioHost(n) *grid.y(j0+j  ) +
-                (1.0 - vert_ratioHost(n))*grid.y(j0+j+1) ;
+          yvVec[n] =   vert_ratoHost(n) *grid.y(j0+j  ) +
+                (1.0 - vert_ratoHost(n))*grid.y(j0+j+1) ;
         } else {
           yvVec[n] = grid.y(j0+j);
         }
         if(vert_dirnHost(n)==ZEDGE){
-          zvVec[n] =   vert_ratioHost(n) *grid.z(k0+k  ) +
-                (1.0 - vert_ratioHost(n))*grid.z(k0+k+1) ;
+          zvVec[n] =   vert_ratoHost(n) *grid.z(k0+k  ) +
+                (1.0 - vert_ratoHost(n))*grid.z(k0+k+1) ;
         } else {
           zvVec[n] = grid.z(k0+k);
         }
