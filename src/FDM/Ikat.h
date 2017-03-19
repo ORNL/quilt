@@ -3,7 +3,6 @@
 
 #include "FDM/Yarn.h"
 #include "FDM/Gossamer.h"
-#include "analysis/Tricot.h"
 #include "GlobalVariables.h"
 #include "FDM/Denim.h"
 #include "CentDerv2.h"
@@ -52,14 +51,30 @@ class Ikat {
             param.present("periodic_y") && !param.getbool("periodic_y")) MY=NY;
       if(cartcomm.z.rank()==cartcomm.z.size()-1 && 
             param.present("periodic_z") && !param.getbool("periodic_z")) MZ=NZ;
-      Tricot<NX, NY, NZ> isosurf;
-      isosurf.Triangulate(FG, isolevel, MX, MY, MZ);
 
       Kokkos::View<bool *> BI("BI", NI);
       {
       Kokkos::View<bool *> BG("BG", NG);
       Kokkos::View<bool *> BH("BH", NH);
-      isosurf.mark_bounding_nodes(BG);
+
+      Kokkos::parallel_for(NG, KOKKOS_LAMBDA(const size_t& n) { BG(n)=false; } );
+      Kokkos::parallel_for(NG, KOKKOS_LAMBDA(const size_t& n) {
+          int      i,j,k;
+          TUP::tie(i,j,k) = Inego<NX+1,NY+1,NZ+1>(n);
+          if( i<MX-1) {
+            size_t n1     = Inego<NX+1,NY+1,NZ+1>(i+1, j  , k  );
+            if( (FG(n)<isolevel) != (FG(n1)<isolevel) ) BG(n)=BG(n1)=true;
+          }
+          if( j<MY-1) {
+            size_t n1     = Inego<NX+1,NY+1,NZ+1>(i  , j+1, k  );
+            if( (FG(n)<isolevel) != (FG(n1)<isolevel) ) BG(n)=BG(n1)=true;
+          }
+          if( k<MZ-1) {
+            size_t n1     = Inego<NX+1,NY+1,NZ+1>(i  , j  , k+1);
+            if( (FG(n)<isolevel) != (FG(n1)<isolevel) ) BG(n)=BG(n1)=true;
+          }
+      } );
+
       Gossamer<bool, NX+1, NY+1, NZ+1, 1, 0, 1, 0, 1, 0>::fill_ghost(BG, BH, true, false);
       Kokkos::parallel_for(NI, KOKKOS_LAMBDA (const size_t& n){
           int      i, j, k;
