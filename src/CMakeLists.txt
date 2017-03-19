@@ -74,3 +74,11 @@ add_subdirectory(init)
 add_subdirectory(IO)
 add_subdirectory(analysis)
 
+#----------------------------------------------------------------------
+add_library(Limestone Utils.C RunParams.C)
+
+add_executable(LevelSetTest LevelSet.C)
+target_link_libraries(LevelSetTest Init CollectiveSingleFile Limestone ${LIBRARIESLIST})
+set_property(TARGET LevelSetTest APPEND PROPERTY COMPILE_DEFINITIONS BLOCKNX=33 BLOCKNY=33 BLOCKNZ=1)
+add_test(LevelSetTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 4 LevelSetTest -i ${PROJECT_EXAMPLE_DIR}/inputs/cvi_p4.txt)
+

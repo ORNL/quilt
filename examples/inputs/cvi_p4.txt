@@ -1,0 +1,9 @@
+numtimesteps         20
+checkpointfrequency  1
+timestepsize         0.5
+px                   2
+py                   2
+pz                   1
+delx                 1.0
+dely                 1.0
+delz                 1.0
