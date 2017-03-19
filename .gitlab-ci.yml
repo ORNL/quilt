@@ -33,6 +33,7 @@ test:ubuntu:gnu_debug_openmp:
 build:ubuntu:cuda_debug:
   stage: build
   script:
+  - module use /usr/local/modules
   - module load cuda
   - mkdir build
   - cd build
