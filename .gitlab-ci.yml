@@ -10,7 +10,8 @@ build:ubuntu:gnu_debug_openmp:
   - cmake
       -DCMAKE_BUILD_TYPE=Debug
       -DKOKKOS_DIR=/opt/sw/Kokkos/BuildOpenMP_9afaa87
-      -DSILO_DIR=/opt/sw/silo/4.10.2 ../src
+      -DSILO_DIR=/opt/sw/silo/4.10.2
+      ../src
   - make
   tags:
   - ubuntu
@@ -22,11 +23,40 @@ build:ubuntu:gnu_debug_openmp:
 test:ubuntu:gnu_debug_openmp:
   stage: test
   script:
-  - ls -l
   - cd build
-  - ls -l
   - ctest -V
   tags:
   - ubuntu
   dependencies:
   - build:ubuntu:gnu_debug_openmp
+
+build:ubuntu:cuda_debug:
+  stage: build
+  script:
+  - module load cuda
+  - mkdir build
+  - cd build
+  - cmake
+      -DQUILT_USE_CUDA:BOOL=ON
+      -DCMAKE_BUILD_TYPE=Debug
+      -DKOKKOS_DIR=/opt/sw/Kokkos/BuildCuda8.0_9afaa87
+      -DCMAKE_CXX_FLAGS="-expt-extended-lambda"
+      -DSILO_DIR=/opt/sw/silo/4.10.2
+      ../src
+  - make
+  tags:
+  - ubuntu
+  artifacts:
+    expire_in: 4 hrs
+    paths:
+    - build
+
+test:ubuntu:cuda_debug:
+  stage: test
+  script:
+  - cd build
+  - ctest -V
+  tags:
+  - ubuntu
+  dependencies:
+  - build:ubuntu:cuda_debug
