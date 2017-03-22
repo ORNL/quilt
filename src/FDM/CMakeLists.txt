@@ -1,3 +1,9 @@
+add_executable(DenimTest DenimTest.C)
+target_link_libraries(DenimTest ${LIBRARIESLIST})
+
+add_test(DenimPeriodicTest    ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 8 DenimTest --mx 3 --my 5 --mz 3 --permerr 1e-3)
+add_test(DenimNonPeriodicTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 8 DenimTest --mx 3.4 --my 3.9 --mz 2.2 --permerr 1e-2)
+
 add_executable(PiqueTest PiqueTest.F90 PiqueTest_interface.C)
 target_compile_definitions(PiqueTest PRIVATE STRX=1 STRY=1 STRZ=1 ENDX=21 ENDY=39 ENDZ=19 STRV=1 ENDV=4)
 target_link_libraries(PiqueTest ${LIBRARIESLIST})
