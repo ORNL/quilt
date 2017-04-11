@@ -151,8 +151,9 @@ class Ikat {
             };
         }, nupdt);
         nupdt=boost::mpi::all_reduce(globalcomm, nupdt, boost::mpi::maximum<int>());
-        if(globalcomm.rank()==0) printf("Ikat distance computation iteration:%4d updates:%4d\n", niter, nupdt);
+        //if(globalcomm.rank()==0) printf("Ikat distance computation iteration:%4d updates:%4d\n", niter, nupdt);
       } while(nupdt>0);
+      if(globalcomm.rank()==0) printf("Ikat distance computation took %4d iterations\n", niter);
       Kokkos::parallel_for(NI, KOKKOS_LAMBDA (const size_t& n){ if(FI(n)<isolevel) DI(n)=-DI(n); } );
       return;
     }
