@@ -107,6 +107,7 @@ class Ikat {
       do {
         niter++;
         ScalarFieldType DH("DH", NH);
+        ScalarFieldType D2("D2", NI);
         Gossamer<double, NX, NY, NZ, 1, 1, 1, 1, 1, 1>::fill_ghost(DI, DH, true, dinf);
         Kokkos::parallel_for(NI, KOKKOS_LAMBDA (const size_t& n) { if(!BI(n)) {
             int      i, j, k;
@@ -141,14 +142,11 @@ class Ikat {
             } else {
               newd=(-bb+sqrt(dt))/2.0/aa;
             }
-            DI(n)=newd;
+            D2(n)=newd;
         } } );
         Kokkos::parallel_reduce(NI, KOKKOS_LAMBDA (const size_t& n, int& update) {
-            int      i, j, k;
-            TUP::tie(i, j, k) =   Inego<NX  , NY  , NZ              >(n      ) ;
-            size_t          m =   Inego<NX+2, NY+2, NZ+2, -1, -1, -1>(i, j, k) ;
-            if(DI(n)<DH(m)-dtol && !BI(n) ) {
-              DH(m)=DI(n);
+            if(D2(n)<DI(n)-dtol && !BI(n) ) {
+              DI(n)=D2(n);
               if(DI(n)<=dmax) update++;
             };
         }, nupdt);
