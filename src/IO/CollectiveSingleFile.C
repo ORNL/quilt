@@ -36,7 +36,14 @@ void CollectiveArraytoSingleFile(char mode, std::string filename, int NX, int NY
   else
     open_mode = MPI_MODE_RDONLY;
 
-  MPI_File_open(globalcomm, filename.c_str(), open_mode, info, &fp);
+  int err=MPI_File_open(globalcomm, filename.c_str(), open_mode, info, &fp);
+  if (err != MPI_SUCCESS) {
+    char error_string[MPI_MAX_ERROR_STRING];
+    int length_of_error_string;
+    MPI_Error_string(err, error_string, &length_of_error_string);
+    fprintf(stderr, "%3d: %s\n", globalcomm.rank(), error_string);
+    MPI_Abort(globalcomm, 1);
+  }
   MPI_File_set_view(fp, 0, MPI_DOUBLE, subviewType, "native", MPI_INFO_NULL);
 
   // read or write to file
