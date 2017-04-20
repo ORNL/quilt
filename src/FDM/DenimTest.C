@@ -4,6 +4,7 @@
 #include "FDM/Yarn.h"
 #include "FDM/Denim.h"
 #include "FDM/CentDerv2.h"
+#include "FDM/Filter4.h"
 #include "FDM/Corduroy.h"
 #include "RunParams.h"
 
@@ -199,4 +200,27 @@ int main(int argc, char *argv[]){
     return(1); 
   }
 
+  // Test Filter
+  Denim<NX,NY,NZ,Filter4>::denimxyz(f1, df, scale);
+
+  Kokkos::parallel_for(NG, Grid::weavefield(dfx, df[0]));
+  Kokkos::parallel_for(NG, Grid::weavefield(dfy, df[1]));
+  Kokkos::parallel_for(NG, Grid::weavefield(dfz, df[2]));
+
+  Kokkos::parallel_reduce(NG, calcerror(dfx), maxerrx);
+  Kokkos::parallel_reduce(NG, calcerror(dfy), maxerry);
+  Kokkos::parallel_reduce(NG, calcerror(dfz), maxerrz);
+  Kokkos::finalize();
+
+  maxerrx=boost::mpi::all_reduce(globalcomm, maxerrx, boost::mpi::maximum<double>());
+  maxerry=boost::mpi::all_reduce(globalcomm, maxerry, boost::mpi::maximum<double>());
+  maxerrz=boost::mpi::all_reduce(globalcomm, maxerrz, boost::mpi::maximum<double>());
+
+  if(globalcomm.rank()==0)
+  printf("Denim filter     max error X: %9e Y: %9e Z: %9e\n", maxerrx, maxerry, maxerrz);
+  if(maxerrx>permerr || maxerry>permerr || maxerrz>permerr){
+    return(1);
+  } else {
+    return(0);
+  }
 }
