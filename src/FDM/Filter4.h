@@ -4,7 +4,7 @@
 #include "Tulle.h"
 
 // ----------------------------------------------------------------------
-//  10th order explicit filter
+//  4th order explicit filter
 // ----------------------------------------------------------------------
 
 template<int NX, int NY, int NZ>
