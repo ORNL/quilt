@@ -131,13 +131,13 @@ class Ikat {
             bb=    -2.0*dnb1     /del1/del1-2.0*dnb2     /del2/del2-2.0*dnb3     /del3/del3;
             cc=-1.0+1.0*dnb1*dnb1/del1/del1+1.0*dnb2*dnb2/del2/del2+1.0*dnb3*dnb3/del3/del3;
             dt=bb*bb-4.0*aa*cc;
-            if(dt<0){
+            if(dt<0 || dnb3>=DI(n)){
             aa=     1.0          /del1/del1+1.0          /del2/del2;
             bb=    -2.0*dnb1     /del1/del1-2.0*dnb2     /del2/del2;
             cc=-1.0+1.0*dnb1*dnb1/del1/del1+1.0*dnb2*dnb2/del2/del2;
             dt=bb*bb-4.0*aa*cc;
             }
-            if(dt<0){
+            if(dt<0 || dnb2>=DI(n)){
               newd=dnb1+del1;
             } else {
               newd=(-bb+sqrt(dt))/2.0/aa;
