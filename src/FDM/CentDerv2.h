@@ -23,8 +23,6 @@ class CentDerv2 {
     static const int NH=1;
 
   private:
-    typedef Kokkos::DefaultExecutionSpace::size_type size_type;
-
     typedef typename Yarn::StridedScalarFieldType         Field1DVarType;
     typedef typename Tulle<NX,NY,NZ>::StridedFieldVarType StridedFieldVarType;
 
@@ -39,7 +37,7 @@ class CentDerv2 {
       double scale; 
       dfdx(StridedFieldVarType f_, Field1DVarType df_, double scale_): f(f_), df(df_), scale(scale_) {}; 
       KOKKOS_INLINE_FUNCTION
-      void operator()(const size_type n) const {
+      void operator()(const size_t n) const {
         size_t l=n;
         int      i,j,k;
         TUP::tie(i,j,k) = Inego<NX,NY,NZ,NH,0,0>(n);
@@ -55,7 +53,7 @@ class CentDerv2 {
       double scale; 
       dfdy(StridedFieldVarType f_, Field1DVarType df_, double scale_): f(f_), df(df_), scale(scale_) {}; 
       KOKKOS_INLINE_FUNCTION
-      void operator()(const size_type n) const {
+      void operator()(const size_t n) const {
         size_t l=n;
         int      i,j,k;
         TUP::tie(i,j,k) = Inego<NX,NY,NZ,0,NH,0>(n);
@@ -71,7 +69,7 @@ class CentDerv2 {
       double scale; 
       dfdz(StridedFieldVarType f_, Field1DVarType df_, double scale_): f(f_), df(df_), scale(scale_) {}; 
       KOKKOS_INLINE_FUNCTION
-      void operator()(const size_type n) const {
+      void operator()(const size_t n) const {
         size_t l=n;
         int      i,j,k;
         TUP::tie(i,j,k) = Inego<NX,NY,NZ,0,0,NH>(n);
@@ -86,7 +84,7 @@ class CentDerv2 {
       double scale;
       dfdx_left_boundary(StridedFieldVarType f_, Field1DVarType df_, double scale_): f(f_), df(df_), scale(scale_) {};
       KOKKOS_INLINE_FUNCTION
-      void operator()(const size_type n) const {
+      void operator()(const size_t n) const {
         size_t l=n;
         int      i,j,k;
         TUP::tie(i,j,k) = Inego<NX,NY,NZ,NH,0,0>(n);
@@ -101,7 +99,7 @@ class CentDerv2 {
       double scale;
       dfdx_right_boundary(StridedFieldVarType f_, Field1DVarType df_, double scale_): f(f_), df(df_), scale(scale_) {};
       KOKKOS_INLINE_FUNCTION
-      void operator()(const size_type n) const {
+      void operator()(const size_t n) const {
         size_t l=n;
         int      i,j,k;
         TUP::tie(i,j,k) = Inego<NX,NY,NZ,NH,0,0>(n);
@@ -116,7 +114,7 @@ class CentDerv2 {
       double scale;
       dfdy_left_boundary(StridedFieldVarType f_, Field1DVarType df_, double scale_): f(f_), df(df_), scale(scale_) {};
       KOKKOS_INLINE_FUNCTION
-      void operator()(const size_type n) const {
+      void operator()(const size_t n) const {
         size_t l=n;
         int      i,j,k;
         TUP::tie(i,j,k) = Inego<NX,NY,NZ,0,NH,0>(n);
@@ -130,7 +128,7 @@ class CentDerv2 {
       double scale;
       dfdy_right_boundary(StridedFieldVarType f_, Field1DVarType df_, double scale_): f(f_), df(df_), scale(scale_) {};
       KOKKOS_INLINE_FUNCTION
-      void operator()(const size_type n) const {
+      void operator()(const size_t n) const {
         size_t l=n;
         int      i,j,k;
         TUP::tie(i,j,k) = Inego<NX,NY,NZ,0,NH,0>(n);
@@ -145,7 +143,7 @@ class CentDerv2 {
       double scale;
       dfdz_left_boundary(StridedFieldVarType f_, Field1DVarType df_, double scale_): f(f_), df(df_), scale(scale_) {};
       KOKKOS_INLINE_FUNCTION
-      void operator()(const size_type n) const {
+      void operator()(const size_t n) const {
         size_t l=n;
         int      i,j,k;
         TUP::tie(i,j,k) = Inego<NX,NY,NZ,0,0,NH>(n);
@@ -159,7 +157,7 @@ class CentDerv2 {
       double scale;
       dfdz_right_boundary(StridedFieldVarType f_, Field1DVarType df_, double scale_): f(f_), df(df_), scale(scale_) {};
       KOKKOS_INLINE_FUNCTION
-      void operator()(const size_type n) const {
+      void operator()(const size_t n) const {
         size_t l=n;
         int      i,j,k;
         TUP::tie(i,j,k) = Inego<NX,NY,NZ,0,0,NH>(n);
