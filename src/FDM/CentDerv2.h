@@ -1,7 +1,16 @@
 #ifndef CENTDERV2_H
 #define CENTDERV2_H
 
-#include "Tulle.h"
+#include "FDM/Tulle.h"
+#include "FDM/Inego.h"
+
+#if defined(__CUDACC__)
+  #include <thrust/tuple.h>
+  namespace TUP=thrust;
+#else
+  #include <tuple>
+  namespace TUP=std;
+#endif
 
 // ----------------------------------------------------------------------
 //  2nd order centered finite difference method
@@ -31,11 +40,9 @@ class CentDerv2 {
       dfdx(StridedFieldVarType f_, Field1DVarType df_, double scale_): f(f_), df(df_), scale(scale_) {}; 
       KOKKOS_INLINE_FUNCTION
       void operator()(const size_type n) const {
-        int k=n/NX/NY;
-        int j=(n-k*NX*NY)/NX;
-        int i=(n-k*NX*NY)%NX;
-        int l=k*NX*NY+j*NX+i;
-        i+=1; 
+        size_t l=n;
+        int      i,j,k;
+        TUP::tie(i,j,k) = Inego<NX,NY,NZ,NH,0,0>(n);
         df(l) = ( ae *( f(i+1,j,k)-f(i-1,j,k) ) )*scale;
       }
     };
@@ -49,11 +56,9 @@ class CentDerv2 {
       dfdy(StridedFieldVarType f_, Field1DVarType df_, double scale_): f(f_), df(df_), scale(scale_) {}; 
       KOKKOS_INLINE_FUNCTION
       void operator()(const size_type n) const {
-        int k=n/NX/NY;
-        int j=(n-k*NX*NY)/NX;
-        int i=(n-k*NX*NY)%NX;
-        int l=k*NX*NY+j*NX+i;
-        j+=1; 
+        size_t l=n;
+        int      i,j,k;
+        TUP::tie(i,j,k) = Inego<NX,NY,NZ,0,NH,0>(n);
         df(l) = ( ae *( f(i,j+1,k)-f(i,j-1,k) ) )*scale;
       }
     };
@@ -67,11 +72,9 @@ class CentDerv2 {
       dfdz(StridedFieldVarType f_, Field1DVarType df_, double scale_): f(f_), df(df_), scale(scale_) {}; 
       KOKKOS_INLINE_FUNCTION
       void operator()(const size_type n) const {
-        int k=n/NX/NY;
-        int j=(n-k*NX*NY)/NX;
-        int i=(n-k*NX*NY)%NX;
-        int l=(k)*NX*NY+(j)*NX+(i);
-        k+=1; 
+        size_t l=n;
+        int      i,j,k;
+        TUP::tie(i,j,k) = Inego<NX,NY,NZ,0,0,NH>(n);
         df(l) = ( ae *( f(i,j,k+1)-f(i,j,k-1) ) )*scale;
       }
     };
@@ -84,11 +87,10 @@ class CentDerv2 {
       dfdx_left_boundary(StridedFieldVarType f_, Field1DVarType df_, double scale_): f(f_), df(df_), scale(scale_) {};
       KOKKOS_INLINE_FUNCTION
       void operator()(const size_type n) const {
-        int k=n/NX/NY;
-        int j=(n-k*NX*NY)/NX;
-        int i=(n-k*NX*NY)%NX;
-        int l=k*NX*NY+j*NX+i;
-        if(i==0) df(l) = (-1.*f(0+1,j,k) +1.*f(0+2,j,k))*scale;
+        size_t l=n;
+        int      i,j,k;
+        TUP::tie(i,j,k) = Inego<NX,NY,NZ,NH,0,0>(n);
+        if(i==NH+0) df(l) = (-1.*f(i,j,k) +1.*f(i+1,j,k))*scale;
       }
     };
 
@@ -100,11 +102,10 @@ class CentDerv2 {
       dfdx_right_boundary(StridedFieldVarType f_, Field1DVarType df_, double scale_): f(f_), df(df_), scale(scale_) {};
       KOKKOS_INLINE_FUNCTION
       void operator()(const size_type n) const {
-        int k=n/NX/NY;
-        int j=(n-k*NX*NY)/NX;
-        int i=(n-k*NX*NY)%NX;
-        int l=k*NX*NY+j*NX+i;
-        if(i==NX-1-0) df(l) =-(-1.*f(NX+1-1,j,k) +1.*f(NX+1-2,j,k))*scale;
+        size_t l=n;
+        int      i,j,k;
+        TUP::tie(i,j,k) = Inego<NX,NY,NZ,NH,0,0>(n);
+        if(i==NH+NX-1-0) df(l) =-(-1.*f(i,j,k) +1.*f(i-1,j,k))*scale;
       }
     };
 
@@ -116,11 +117,10 @@ class CentDerv2 {
       dfdy_left_boundary(StridedFieldVarType f_, Field1DVarType df_, double scale_): f(f_), df(df_), scale(scale_) {};
       KOKKOS_INLINE_FUNCTION
       void operator()(const size_type n) const {
-        int k=n/NX/NY;
-        int j=(n-k*NX*NY)/NX;
-        int i=(n-k*NX*NY)%NX;
-        int l=k*NX*NY+j*NX+i;
-        if(j==0) df(l) = (-1*f(i,0+1,k) +1.*f(i,0+2,k))*scale;
+        size_t l=n;
+        int      i,j,k;
+        TUP::tie(i,j,k) = Inego<NX,NY,NZ,0,NH,0>(n);
+        if(j==NH+0) df(l) = (-1.*f(i,j,k) +1.*f(i,j+1,k))*scale;
       }
     };
     //---------------------------------------
@@ -131,11 +131,10 @@ class CentDerv2 {
       dfdy_right_boundary(StridedFieldVarType f_, Field1DVarType df_, double scale_): f(f_), df(df_), scale(scale_) {};
       KOKKOS_INLINE_FUNCTION
       void operator()(const size_type n) const {
-        int k=n/NX/NY;
-        int j=(n-k*NX*NY)/NX;
-        int i=(n-k*NX*NY)%NX;
-        int l=k*NX*NY+j*NX+i;
-        if(j==NY-1-0) df(l) =-(-1.*f(i,NY+1-1,k) +1.*f(i,NY+1-2,k))*scale;
+        size_t l=n;
+        int      i,j,k;
+        TUP::tie(i,j,k) = Inego<NX,NY,NZ,0,NH,0>(n);
+        if(j==NH+NY-1-0) df(l) =-(-1.*f(i,j,k) +1.*f(i,j-1,k))*scale;
       }
     };
 
@@ -147,11 +146,10 @@ class CentDerv2 {
       dfdz_left_boundary(StridedFieldVarType f_, Field1DVarType df_, double scale_): f(f_), df(df_), scale(scale_) {};
       KOKKOS_INLINE_FUNCTION
       void operator()(const size_type n) const {
-        int k=n/NX/NY;
-        int j=(n-k*NX*NY)/NX;
-        int i=(n-k*NX*NY)%NX;
-        int l=k*NX*NY+j*NX+i;
-        if(k==0) df(l) = (-1.*f(i,j,0+1) +1.*f(i,j,0+2))*scale;
+        size_t l=n;
+        int      i,j,k;
+        TUP::tie(i,j,k) = Inego<NX,NY,NZ,0,0,NH>(n);
+        if(k==NH+0) df(l) = (-1.*f(i,j,k) +1.*f(i,j,k+1))*scale;
       }
     };
     //---------------------------------------
@@ -162,11 +160,10 @@ class CentDerv2 {
       dfdz_right_boundary(StridedFieldVarType f_, Field1DVarType df_, double scale_): f(f_), df(df_), scale(scale_) {};
       KOKKOS_INLINE_FUNCTION
       void operator()(const size_type n) const {
-        int k=n/NX/NY;
-        int j=(n-k*NX*NY)/NX;
-        int i=(n-k*NX*NY)%NX;
-        int l=k*NX*NY+j*NX+i;
-        if(k==NZ-1-0) df(l) =-(-1.*f(i,j,NZ+1-1) +1.*f(i,j,NZ+1-2))*scale;
+        size_t l=n;
+        int      i,j,k;
+        TUP::tie(i,j,k) = Inego<NX,NY,NZ,0,0,NH>(n);
+        if(k==NH+NZ-1-0) df(l) =-(-1.*f(i,j,k) +1.*f(i,j,k-1))*scale;
       }
     };
 };
