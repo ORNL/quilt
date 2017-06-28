@@ -82,3 +82,9 @@ target_link_libraries(LevelSetTest Init CollectiveSingleFile Limestone ${LIBRARI
 set_property(TARGET LevelSetTest APPEND PROPERTY COMPILE_DEFINITIONS BLOCKNX=33 BLOCKNY=33 BLOCKNZ=1)
 add_test(LevelSetTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 4 LevelSetTest -i ${PROJECT_EXAMPLE_DIR}/inputs/cvi_p4.txt)
 
+add_executable(SingleVortexTest SingleVortexTest.C)
+target_link_libraries(SingleVortexTest Init CollectiveSingleFile Limestone ${LIBRARIESLIST})
+add_test(SingleVortexNightlyTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 16 SingleVortexTest -i ${PROJECT_EXAMPLE_DIR}/inputs/shearfieldinput128.txt)
+
+add_test(SingleVortexCITest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 16 SingleVortexTest -i ${PROJECT_EXAMPLE_DIR}/inputs/shearfieldinput128_10steps.txt)
+

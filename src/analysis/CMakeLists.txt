@@ -1,5 +1,8 @@
 add_executable(TricotTest TricotTest.C)
 target_link_libraries(TricotTest Init CollectiveSingleFile ${LIBRARIESLIST})
-
 add_test(TricotTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 18 TricotTest)
+
+add_executable(HedronTest HedronTest.C)
+target_link_libraries(HedronTest Init CollectiveSingleFile Limestone ${LIBRARIESLIST})
+add_test(HedronTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 1 HedronTest)
 

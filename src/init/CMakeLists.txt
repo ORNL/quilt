@@ -1,1 +1,1 @@
-add_library(Init Ellipsoid.C Sinewave.C TwoCylinders.C OneCylinder.C)
+add_library(Init Ellipsoid.C Sinewave.C TwoCylinders.C OneCylinder.C Sphere.C)

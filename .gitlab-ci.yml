@@ -24,7 +24,7 @@ test:ubuntu:gnu_debug_openmp:
   stage: test
   script:
   - cd build
-  - ctest -V
+  - ctest -V -E Nightly
   tags:
   - ubuntu
   dependencies:
@@ -56,7 +56,7 @@ test:ubuntu:cuda_debug:
   stage: test
   script:
   - cd build
-  - ctest -V
+  - ctest -V -E Nightly
   tags:
   - ubuntu
   dependencies:

@@ -4,8 +4,7 @@
 #include "FDM/Yarn.h"
 #include "FDM/Gossamer.h"
 #include "GlobalVariables.h"
-#include "FDM/Denim.h"
-#include "CentDerv2.h"
+#include "ENOMagGrad.h"
 
 #if defined(__CUDACC__)
   #include <thrust/tuple.h>
@@ -20,7 +19,7 @@ class Ikat {
   private:
     typedef Yarn::ScalarFieldType ScalarFieldType;
     typedef Yarn::VectorFieldType VectorFieldType;
-    typedef Denim<NX,NY,NZ,CentDerv2> Deriv;
+    typedef ENOMagGrad<NX,NY,NZ> MagGrad;
 
   public:
     /* ---------------------------------------------------------------------- */
@@ -91,14 +90,12 @@ class Ikat {
       }
 
       {
-      const double scale[3]={1.0/delx, 1.0/dely, 1.0/delz};
-      VectorFieldType gradF("gradF", NI, 3);
-      Deriv::denimxyz(FI, gradF, scale);
+      ScalarFieldType mag_grad("mag_grad", NI);
+      MagGrad::calc_mag_grad(FI,mag_grad);
       Kokkos::parallel_for(NI, KOKKOS_LAMBDA (const size_t& n) {
         DI(n)=dinf;//rsa perhaps leave the original distance as it is?
         if(BI(n)) {
-          double mag_grad=sqrt(gradF(n,0)*gradF(n,0)+gradF(n,1)*gradF(n,1)+gradF(n,2)*gradF(n,2));
-          DI(n)=std::fabs((FI(n)-isolevel)/mag_grad);
+          DI(n)=std::fabs((FI(n)-isolevel))/mag_grad(n);
           if(DI(n)>delx) DI(n)=delx; //rsa need a better initialization through Tricot ratio
         }
       } );
@@ -144,6 +141,7 @@ class Ikat {
             }
             D2(n)=newd;
         } } );
+        Kokkos::fence();
         Kokkos::parallel_reduce(NI, KOKKOS_LAMBDA (const size_t& n, int& update) {
             if(D2(n)<DI(n)-dtol && !BI(n) ) {
               DI(n)=D2(n);
@@ -151,10 +149,11 @@ class Ikat {
             };
         }, nupdt);
         nupdt=boost::mpi::all_reduce(globalcomm, nupdt, boost::mpi::maximum<int>());
-        //if(globalcomm.rank()==0) printf("Ikat distance computation iteration:%4d updates:%4d\n", niter, nupdt);
-      } while(nupdt>0);
+        // if (globalcomm.rank()==0) printf("Ikat iteration # %3d\n", niter);
+      } while(nupdt>0 && niter<1000);
       if(globalcomm.rank()==0) printf("Ikat distance computation took %4d iterations\n", niter);
       Kokkos::parallel_for(NI, KOKKOS_LAMBDA (const size_t& n){ if(FI(n)<isolevel) DI(n)=-DI(n); } );
+      Kokkos::fence();
       return;
     }
 };
