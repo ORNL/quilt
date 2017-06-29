@@ -15,7 +15,7 @@
 typedef Yarn::ScalarFieldType ScalarFieldType;
 typedef Yarn::VectorFieldType VectorFieldType;
 
-const int NX=32, NY=32, NZ=1;
+const int NX=64, NY=64, NZ=1;
 size_t NP=NX*NY*NZ;
 
 Corduroy cartcomm;
@@ -111,7 +111,7 @@ int main(int argc, char *argv[]){
   CollectiveWriteScalartoSingleFile("./data/SingleVortexF-"+std::string(timeext)+".dat", NX, NY, NZ, F);
   if(globalcomm.rank()==0) {
   FILE * bovfile = fopen(std::string("./data/SingleVortexF-"+std::string(timeext)+".bov").c_str(), "w");
-  fprintf(bovfile, "DATA_FILE: F-%s.dat\n",timeext);
+  fprintf(bovfile, "DATA_FILE: SingleVortexF-%s.dat\n",timeext);
   fprintf(bovfile, "DATA_SIZE: %4d %4d %4d\n", NX*px, NY*py, NZ*pz);
   fprintf(bovfile, "DATA_FORMAT: DOUBLE\n");
   fprintf(bovfile, "VARIABLE: F\n");
@@ -124,7 +124,7 @@ int main(int argc, char *argv[]){
   CollectiveWriteScalartoSingleFile("./data/SingleVortexD-"+std::string(timeext)+".dat", NX, NY, NZ, D);
   if(globalcomm.rank()==0) {
   FILE * bovfile = fopen(std::string("./data/SingleVortexD-"+std::string(timeext)+".bov").c_str(), "w");
-  fprintf(bovfile, "DATA_FILE: D-%s.dat\n",timeext);
+  fprintf(bovfile, "DATA_FILE: SingleVortexD-%s.dat\n",timeext);
   fprintf(bovfile, "DATA_SIZE: %4d %4d %4d\n", NX*px, NY*py, NZ*pz);
   fprintf(bovfile, "DATA_FORMAT: DOUBLE\n");
   fprintf(bovfile, "VARIABLE: D\n");
@@ -186,7 +186,7 @@ int main(int argc, char *argv[]){
           CollectiveWriteScalartoSingleFile("./data/SingleVortexD-"+std::string(timeext)+".dat", NX, NY, NZ, D);
           if(globalcomm.rank()==0) {
           FILE * bovfile = fopen(std::string("./data/SingleVortexD-"+std::string(timeext)+".bov").c_str(), "w");
-          fprintf(bovfile, "DATA_FILE: D-%s.dat\n",timeext);
+          fprintf(bovfile, "DATA_FILE: SingleVortexD-%s.dat\n",timeext);
           fprintf(bovfile, "DATA_SIZE: %4d %4d %4d\n", NX*px, NY*py, NZ*pz);
           fprintf(bovfile, "DATA_FORMAT: DOUBLE\n");
           fprintf(bovfile, "VARIABLE: D\n");
