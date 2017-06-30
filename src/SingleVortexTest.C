@@ -8,7 +8,8 @@
 #include "Utils.h"
 #include "FDM/Ikat.h"
 #include "IO/CollectiveSingleFile.h"
-#include "init/initF.h"
+// #include "init/initF.h"
+#include "init/ShearFieldTest.h"
 #include "analysis/Hedron.h"
 #include "Aztec.h"
 
@@ -82,7 +83,7 @@ int main(int argc, char *argv[]){
 
 // -------------- Begin initialization ---------------------------------------
   Hedron<NX,NY,NZ+1> isosurface;
-  initF initialize;
+  // initF initialize;
   ScalarFieldType D("D", NP);
   ScalarFieldType D_for_VOF("D_for_VOF", NX*NY*(NZ+1));
   VectorFieldType V("V", NP, 3);
@@ -90,9 +91,11 @@ int main(int argc, char *argv[]){
   double Vo;
   {
   ScalarFieldType F("F", NP);
-  initialize.ShearFieldTest(NX,NY,NZ,F);
-  initialize.ShearFieldTestVelocity(NX,NY,NZ,V,simtime);
-  // Ikat<NX, NY, NZ>::compute_distance(F, 0.0, D);
+  // initialize.ShearFieldTest(NX,NY,NZ,F);
+  // initialize.ShearFieldTestVelocity(NX,NY,NZ,V,simtime);
+  ShearFieldTest(NX,NY,NZ,F);
+  ShearFieldTestVelocity(NX,NY,NZ,V,simtime);
+  Ikat<NX, NY, NZ>::compute_distance(F, 0.0, D);
   // Reinit<NX,NY,NZ>::redistance(F,D);
   Kokkos::parallel_for(NX*NY*NZ,KOKKOS_LAMBDA(const size_t& n) { D(n)=F(n); } );
 // Find total volume --------------------------------------------------------
@@ -156,7 +159,29 @@ int main(int argc, char *argv[]){
     {
     double dt=timestepsize;
     ScalarFieldType DP("DP", NP);
-    DP=Aztec<NX,NY,NZ>::Advect(D ,V);
+        size_t NP=NX*NY*NZ;
+        ScalarFieldType K1("K1", NP);
+        ScalarFieldType K2("K2", NP);
+        ScalarFieldType K3("K3", NP);
+        ScalarFieldType K4("K4", NP);
+
+        Aztec<NX,NY,NZ>::calcRHS(D,V,K1);
+        Kokkos::parallel_for(NP, KOKKOS_LAMBDA (const size_t& n) { 
+          DP(n) = D(n)+0.5*dt*K1(n);
+        } );
+        Aztec<NX,NY,NZ>::calcRHS(DP,V,K2);
+        Kokkos::parallel_for(NP, KOKKOS_LAMBDA (const size_t& n) { 
+          DP(n) = D(n)+0.5*dt*K2(n);
+        } );
+        Aztec<NX,NY,NZ>::calcRHS(DP,V,K3);
+        Kokkos::parallel_for(NP, KOKKOS_LAMBDA (const size_t& n) { 
+          DP(n) = D(n)+1.0*dt*K3(n);
+        } );
+        Aztec<NX,NY,NZ>::calcRHS(DP,V,K4);
+        Kokkos::parallel_for(NP, KOKKOS_LAMBDA (const size_t& n) { 
+          DP(n) = D(n)+dt*(K1(n)+2.0*K2(n)+2.0*K3(n)+K4(n))/6.0;
+        } );
+    // DP=Aztec<NX,NY,NZ>::Advect(D ,V);
     if (timestepcount%param.getint("reinitializationfrequency")==0) {
     // if (err>0.05) {
        Ikat<NX, NY, NZ>::compute_distance(DP, 0.0, D);
@@ -169,7 +194,8 @@ int main(int argc, char *argv[]){
     simtime+=timestepsize;
 
 // Update velocity for shear field test and calculate VOF -------------------
-    initialize.ShearFieldTestVelocity(NX,NY,NZ,V,simtime);
+    // initialize.ShearFieldTestVelocity(NX,NY,NZ,V,simtime);
+    ShearFieldTestVelocity(NX,NY,NZ,V,simtime);
     Gossamer<double,NX,NY,NZ,0,0,0,0,0,1>::fill_ghost(D,D_for_VOF);
     VOF=isosurface.compute_volume(D_for_VOF,0.0);
     double V_tot;
