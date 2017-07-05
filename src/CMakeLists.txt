@@ -84,8 +84,5 @@ add_test(LevelSetTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 4 LevelSetTest -i ${PRO
 
 add_executable(SingleVortexTest SingleVortexTest.C)
 target_link_libraries(SingleVortexTest Init CollectiveSingleFile Limestone ${LIBRARIESLIST})
-add_test(SingleVortexNightlyTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 4 SingleVortexTest -i ${PROJECT_EXAMPLE_DIR}/inputs/shearfieldinput128.txt)
-set_tests_properties(SingleVortexNightlyTest PROPERTIES TIMEOUT 3600)
-
 add_test(SingleVortexCITest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 4 SingleVortexTest -i ${PROJECT_EXAMPLE_DIR}/inputs/shearfieldinput128_10steps.txt)
 
