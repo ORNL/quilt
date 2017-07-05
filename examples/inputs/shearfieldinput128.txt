@@ -10,6 +10,6 @@ dely                      0.00787401574
 delz                      0.00787401574
 periodic_x                false
 periodic_y                false
-periodic_z                false
+periodic_z                true
 anchor_thickness          2.0
 reinitializationfrequency 1

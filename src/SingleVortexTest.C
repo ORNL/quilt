@@ -82,12 +82,11 @@ int main(int argc, char *argv[]){
   /* ---------------------------------------------------------------------- */
 
 // -------------- Begin initialization ---------------------------------------
-  Hedron<NX,NY,NZ+1> isosurface;
+  Hedron<NX,NY,NZ> isosurface;
   // initF initialize;
   ScalarFieldType D("D", NP);
-  ScalarFieldType D_for_VOF("D_for_VOF", NX*NY*(NZ+1));
   VectorFieldType V("V", NP, 3);
-  ScalarFieldType VOF("VOF", NX*NY*(NZ+1));
+  ScalarFieldType VOF("VOF", NX*NY*NZ);
   double Vo;
   {
   ScalarFieldType F("F", NP);
@@ -100,10 +99,9 @@ int main(int argc, char *argv[]){
   Kokkos::parallel_for(NX*NY*NZ,KOKKOS_LAMBDA(const size_t& n) { D(n)=F(n); } );
 // Find total volume --------------------------------------------------------
 
-  Gossamer<double,NX,NY,NZ,0,0,0,0,0,1>::fill_ghost(D,D_for_VOF);
-  VOF=isosurface.compute_volume(D_for_VOF,0.0);
+  VOF=isosurface.compute_volume(D,0.0);
   double V_tot;
-  Kokkos::parallel_reduce(NX*NY*(NZ+1), KOKKOS_LAMBDA(const size_t& n, double& V_) {
+  Kokkos::parallel_reduce(NX*NY*NZ, KOKKOS_LAMBDA(const size_t& n, double& V_) {
     V_+=VOF(n);
   }, V_tot);
   V_tot=boost::mpi::all_reduce(globalcomm, V_tot, std::plus<double>());
@@ -196,10 +194,9 @@ int main(int argc, char *argv[]){
 // Update velocity for shear field test and calculate VOF -------------------
     // initialize.ShearFieldTestVelocity(NX,NY,NZ,V,simtime);
     ShearFieldTestVelocity(NX,NY,NZ,V,simtime);
-    Gossamer<double,NX,NY,NZ,0,0,0,0,0,1>::fill_ghost(D,D_for_VOF);
-    VOF=isosurface.compute_volume(D_for_VOF,0.0);
+    VOF=isosurface.compute_volume(D,0.0);
     double V_tot;
-    Kokkos::parallel_reduce(NX*NY*(NZ+1), KOKKOS_LAMBDA(const size_t& n, double& V_) {
+    Kokkos::parallel_reduce(NX*NY*NZ, KOKKOS_LAMBDA(const size_t& n, double& V_) {
       V_+=VOF(n);
     }, V_tot);
     V_tot=boost::mpi::all_reduce(globalcomm, V_tot, std::plus<double>());

@@ -586,18 +586,21 @@ class Hedron {
       bool x_last = ( cartcomm.x.rank()==cartcomm.x.size()-1 );
       bool y_last = ( cartcomm.y.rank()==cartcomm.y.size()-1 );
       bool z_last = ( cartcomm.z.rank()==cartcomm.z.size()-1 );
+      bool periodic_x = param.getbool("periodic_x");
+      bool periodic_y = param.getbool("periodic_y");
+      bool periodic_z = param.getbool("periodic_z");
 
       double scale = delx*dely*delz;
       Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) {
         size_t i,j,k;
         TUP::tie(i,j,k)=Inego<NX,NY,NZ>(n);
 
-        size_t MX=NX, MY=NY, MZ=NZ;
-        if (x_last) MX=NX-1;
-        if (y_last) MY=NY-1;
-        if (z_last) MZ=NZ-1;
+        size_t MX=NX+1, MY=NY+1, MZ=NZ+1;
+        if (!periodic_x && x_last) MX-=1;
+        if (!periodic_y && y_last) MY-=1;
+        if (!periodic_z && z_last) MZ-=1;
 
-        if (i<MX && j<MY && k<MZ) {
+        if (i<MX-1 && j<MY-1 && k<MZ-1) {
            V(n) = get_tri_volume(n,F,isolevel,triTable,scale) + get_fac_volume(n,F,isolevel,facTable,scale) ;
         }
       } );
