@@ -28,7 +28,6 @@ class ENOMagGrad {
   public:
     static void calc_mag_grad(ScalarFieldType F, ScalarFieldType mdf){
       const size_t NI=(NX  )*(NY  )*(NZ  );
-      const size_t NG=(NX+2)*(NY+2)*(NZ+2);
       const size_t NH=(NX+4)*(NY+4)*(NZ+4);
       double delx=param.getfloat("delx");
       double dely=param.getfloat("dely");

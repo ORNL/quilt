@@ -26,7 +26,7 @@ Greige grid;
 double simtime=0.0;
 double timestepsize=0.0;
 double last_checkpoint_simtime=0.0;
-double PI=2*acos(0.0);
+const double PI=2*acos(0.0);
 
 /* ---------------------------------------------------------------------- */
 int main(int argc, char *argv[]){
@@ -88,16 +88,11 @@ int main(int argc, char *argv[]){
   VectorFieldType V ("V" , NP, 3);
   ScalarFieldType VOF("VOF", NX*NY*NZ);
   double Vo;
-  double period=8.0;
   {
   ScalarFieldType F("F", NP);
   ShearFieldTest(NX,NY,NZ,F);
-  ShearFieldTestVelocity(NX,NY,NZ,V1,0.0);
-  Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) {
-    V(n,0)=V1(n,0)*cos(PI*simtime/period) ;
-    V(n,1)=V1(n,1)*cos(PI*simtime/period) ;
-    V(n,2)=V1(n,2)*cos(PI*simtime/period) ;
-  } );
+  ShearFieldTestVelocity(NX,NY,NZ,V1);
+  Kokkos::parallel_for(NP, ShearFieldTestVelocityUpdate(V1,V,simtime));
   Ikat<NX, NY, NZ>::compute_distance(F, 0.0, D);
   Kokkos::parallel_for(NX*NY*NZ,KOKKOS_LAMBDA(const size_t& n) { D(n)=F(n); } );
 
@@ -193,11 +188,7 @@ int main(int argc, char *argv[]){
     simtime+=timestepsize;
 
 // Update velocity for shear field test and calculate VOF -------------------
-    Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) {
-      V(n,0)=V1(n,0)*cos(PI*simtime/period) ;
-      V(n,1)=V1(n,1)*cos(PI*simtime/period) ;
-      V(n,2)=V1(n,2)*cos(PI*simtime/period) ;
-    } );
+    Kokkos::parallel_for(NP, ShearFieldTestVelocityUpdate(V1,V,simtime));
     VOF=isosurface.compute_volume(D,0.0);
     double V_tot;
     Kokkos::parallel_reduce(NX*NY*NZ, KOKKOS_LAMBDA(const size_t& n, double& V_) {
