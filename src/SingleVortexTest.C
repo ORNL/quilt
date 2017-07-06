@@ -8,7 +8,6 @@
 #include "Utils.h"
 #include "FDM/Ikat.h"
 #include "IO/CollectiveSingleFile.h"
-// #include "init/initF.h"
 #include "init/ShearFieldTest.h"
 #include "analysis/Hedron.h"
 #include "Aztec.h"
@@ -27,6 +26,7 @@ Greige grid;
 double simtime=0.0;
 double timestepsize=0.0;
 double last_checkpoint_simtime=0.0;
+double PI=2*acos(0.0);
 
 /* ---------------------------------------------------------------------- */
 int main(int argc, char *argv[]){
@@ -83,22 +83,25 @@ int main(int argc, char *argv[]){
 
 // -------------- Begin initialization ---------------------------------------
   Hedron<NX,NY,NZ> isosurface;
-  // initF initialize;
   ScalarFieldType D("D", NP);
-  VectorFieldType V("V", NP, 3);
+  VectorFieldType V1("V1", NP, 3);
+  VectorFieldType V ("V" , NP, 3);
   ScalarFieldType VOF("VOF", NX*NY*NZ);
   double Vo;
+  double period=8.0;
   {
   ScalarFieldType F("F", NP);
-  // initialize.ShearFieldTest(NX,NY,NZ,F);
-  // initialize.ShearFieldTestVelocity(NX,NY,NZ,V,simtime);
   ShearFieldTest(NX,NY,NZ,F);
-  ShearFieldTestVelocity(NX,NY,NZ,V,simtime);
+  ShearFieldTestVelocity(NX,NY,NZ,V1,0.0);
+  Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) {
+    V(n,0)=V1(n,0)*cos(PI*simtime/period) ;
+    V(n,1)=V1(n,1)*cos(PI*simtime/period) ;
+    V(n,2)=V1(n,2)*cos(PI*simtime/period) ;
+  } );
   Ikat<NX, NY, NZ>::compute_distance(F, 0.0, D);
-  // Reinit<NX,NY,NZ>::redistance(F,D);
   Kokkos::parallel_for(NX*NY*NZ,KOKKOS_LAMBDA(const size_t& n) { D(n)=F(n); } );
-// Find total volume --------------------------------------------------------
 
+// Find total volume --------------------------------------------------------
   VOF=isosurface.compute_volume(D,0.0);
   double V_tot;
   Kokkos::parallel_reduce(NX*NY*NZ, KOKKOS_LAMBDA(const size_t& n, double& V_) {
@@ -179,9 +182,7 @@ int main(int argc, char *argv[]){
         Kokkos::parallel_for(NP, KOKKOS_LAMBDA (const size_t& n) { 
           DP(n) = D(n)+dt*(K1(n)+2.0*K2(n)+2.0*K3(n)+K4(n))/6.0;
         } );
-    // DP=Aztec<NX,NY,NZ>::Advect(D ,V);
     if (timestepcount%param.getint("reinitializationfrequency")==0) {
-    // if (err>0.05) {
        Ikat<NX, NY, NZ>::compute_distance(DP, 0.0, D);
     } else {
        Kokkos::parallel_for(NX*NY*NZ, KOKKOS_LAMBDA(const size_t& n) { D(n)=DP(n); } );
@@ -192,8 +193,11 @@ int main(int argc, char *argv[]){
     simtime+=timestepsize;
 
 // Update velocity for shear field test and calculate VOF -------------------
-    // initialize.ShearFieldTestVelocity(NX,NY,NZ,V,simtime);
-    ShearFieldTestVelocity(NX,NY,NZ,V,simtime);
+    Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) {
+      V(n,0)=V1(n,0)*cos(PI*simtime/period) ;
+      V(n,1)=V1(n,1)*cos(PI*simtime/period) ;
+      V(n,2)=V1(n,2)*cos(PI*simtime/period) ;
+    } );
     VOF=isosurface.compute_volume(D,0.0);
     double V_tot;
     Kokkos::parallel_reduce(NX*NY*NZ, KOKKOS_LAMBDA(const size_t& n, double& V_) {

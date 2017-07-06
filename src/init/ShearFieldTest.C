@@ -5,7 +5,7 @@
 // Shear Field Test
 void ShearFieldTest(const int NX, const int NY, const int NZ, Yarn::ScalarFieldType F) {
 
-   const double rd=0.15, xcd=0.0, ycd=0.25, period=8.0;
+   const double rd=0.15, xcd=0.0, ycd=0.25;
    const int NP=NX*NY*NZ;
    double *Fa=new double[NP];
    Pique<double> Fq(Fa, NX, NY, NZ);
