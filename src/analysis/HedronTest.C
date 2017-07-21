@@ -11,7 +11,6 @@
 #include "GlobalVariables.h"
 #include "Hedron.h"
 #include "Tricot.h"
-#include "init/initF.h"
 #include "init/Sphere.h"
 
 const int NX=101, NY=101, NZ=101;
