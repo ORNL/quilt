@@ -1,4 +1,4 @@
-cmake_minimum_required (VERSION 2.8)
+cmake_minimum_required (VERSION 3.2)
 
 project (QUILT)
 include (CTest)
@@ -19,9 +19,9 @@ find_package(LAPACK)
 find_package(Boost COMPONENTS system mpi serialization program_options REQUIRED)
 include_directories(${Boost_INCLUDE_DIRS})
 find_package(MPI REQUIRED)
-find_package(silo)
+find_package(silo REQUIRED)
 include_directories(${SILO_INCLUDE_DIRS})
-find_package(HDF5)
+find_package(HDF5 REQUIRED)
 include_directories(${HDF5_INCLUDE_DIRS})
 
 #----------------------------------------------------------------------
@@ -47,14 +47,9 @@ set(HOSTNAME $ENV{HOSTNAME})
 if(NOT HOSTNAME)
   SITE_NAME(HOSTNAME)
 endif()
-if(${HOSTNAME} MATCHES "^eos")
+if(${HOSTNAME} MATCHES "^titan")
   set(SERIALEXEC "aprun")
   set(MPIEXEC "aprun")
-  set(MPIEXEC_NUMPROC_FLAG "-n")
-  set(LAPACK_LIBRARIES "") #Compiler brings this in
-elseif(${HOSTNAME} MATCHES "^cori$")
-  set(SERIALEXEC "srun")
-  set(MPIEXEC "srun")
   set(MPIEXEC_NUMPROC_FLAG "-n")
   set(LAPACK_LIBRARIES "") #Compiler brings this in
 endif()
