@@ -104,5 +104,6 @@ int main(int argc, char *argv[]){
   fprintf(bovfile, "BRICK_SIZE:   %+5.1f %+5.1f %+5.1f\n", grid.x(NX*px),  grid.y(NY*py),  grid.z(NZ*pz));
   fclose(bovfile);
   }
+  Kokkos::finalize();
   return(0);
 }
