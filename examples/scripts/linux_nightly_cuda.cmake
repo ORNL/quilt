@@ -10,7 +10,7 @@ set(CTEST_BUILD_FLAGS "-j4")
 
 include(/usr/share/modules/init/cmake)
 module(use /usr/local/modules)
-module(load cuda/8.0)
+module(load cuda/9.0)
 
 find_program(CTEST_GIT_COMMAND NAMES git)
 set(CTEST_UPDATE_COMMAND "${CTEST_GIT_COMMAND}")
