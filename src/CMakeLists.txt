@@ -52,6 +52,11 @@ if(${HOSTNAME} MATCHES "^titan")
   set(MPIEXEC "aprun")
   set(MPIEXEC_NUMPROC_FLAG "-n")
   set(LAPACK_LIBRARIES "") #Compiler brings this in
+elseif(${HOSTNAME} MATCHES "^summitdev")
+  set(SERIALEXEC "jsrun")
+  set(SERIALEXEC_PREFLAGS "-p 1")
+  set(MPIEXEC "jsrun")
+  set(MPIEXEC_NUMPROC_FLAG "-p")
 endif()
 
 #----------------------------------------------------------------------
@@ -75,9 +80,9 @@ add_library(Limestone Utils.C RunParams.C)
 add_executable(LevelSetTest LevelSet.C)
 target_link_libraries(LevelSetTest Init CollectiveSingleFile Limestone ${LIBRARIESLIST})
 set_property(TARGET LevelSetTest APPEND PROPERTY COMPILE_DEFINITIONS BLOCKNX=33 BLOCKNY=33 BLOCKNZ=1)
-add_test(LevelSetTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 4 LevelSetTest -i ${PROJECT_EXAMPLE_DIR}/inputs/cvi_p4.txt)
+add_test(LevelSetTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 4 ${MPIEXEC_PREFLAGS} LevelSetTest -i ${PROJECT_EXAMPLE_DIR}/inputs/cvi_p4.txt)
 
 add_executable(SingleVortexTest SingleVortexTest.C)
 target_link_libraries(SingleVortexTest Init CollectiveSingleFile Limestone ${LIBRARIESLIST})
-add_test(SingleVortexCITest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 4 SingleVortexTest -i ${PROJECT_EXAMPLE_DIR}/inputs/shearfieldinput128_10steps.txt)
+add_test(SingleVortexCITest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 4 ${MPIEXEC_PREFLAGS} SingleVortexTest -i ${PROJECT_EXAMPLE_DIR}/inputs/shearfieldinput128_10steps.txt)
 
