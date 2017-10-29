@@ -54,7 +54,7 @@ if(${HOSTNAME} MATCHES "^titan")
   set(LAPACK_LIBRARIES "") #Compiler brings this in
 elseif(${HOSTNAME} MATCHES "^summitdev")
   set(SERIALEXEC "jsrun")
-  set(SERIALEXEC_PREFLAGS "-p 1")
+  set(SERIALEXEC_PREFLAGS "-p1")
   set(MPIEXEC "jsrun")
   set(MPIEXEC_NUMPROC_FLAG "-p")
 endif()
