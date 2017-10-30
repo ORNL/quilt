@@ -5,7 +5,7 @@ set(CTEST_BINARY_DIRECTORY "${QUILT_TEST_ROOT_DIRECTORY}/build")
 set(CTEST_SITE $ENV{CTEST_SITE})
 set(CTEST_BUILD_NAME "cray-gnu-openmp")
 set(CTEST_CMAKE_GENERATOR "Unix Makefiles")
-set(CTEST_BUILD_FLAGS "-j4")
+set(CTEST_BUILD_FLAGS "-j1")
 
 SET(ENV{FC} "ftn")
 
