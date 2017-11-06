@@ -19,9 +19,30 @@ class Ikat {
   private:
     typedef Yarn::ScalarFieldType ScalarFieldType;
     typedef Yarn::VectorFieldType VectorFieldType;
+    typedef Kokkos::View<bool *>  BoolYNFieldType;
     typedef ENOMagGrad<NX,NY,NZ> MagGrad;
 
   public:
+    /* ---------------------------------------------------------------------- */
+    /* ---------------------------------------------------------------------- */
+    /* ---------------------------------------------------------------------- */
+    static void mark_bounding_nodes(ScalarFieldType FI, double isolevel, BoolYNFieldType BI) {
+      const size_t NI=(NX  )*(NY  )*(NZ  );
+      const size_t NG=(NX+2)*(NY+2)*(NZ+2);
+      ScalarFieldType FG("FG",NG);
+      Gossamer<double, NX, NY, NZ, 1, 1, 1, 1, 1, 1>::fill_ghost(FI, FG);
+      Kokkos::parallel_for(NI, KOKKOS_LAMBDA(const size_t& n) { BI(n)=false;
+        int i,j,k;
+        TUP::tie(i,j,k) =       Inego<NX  ,NY  ,NZ           >(n          );
+        if(FI(n)<isolevel != FG(Inego<NX+2,NY+2,NZ+2,-1,-1,-1>(i-1,j  ,k  ))<isolevel) BI(n)=true  ;
+        if(FI(n)<isolevel != FG(Inego<NX+2,NY+2,NZ+2,-1,-1,-1>(i+1,j  ,k  ))<isolevel) BI(n)=true  ;
+        if(FI(n)<isolevel != FG(Inego<NX+2,NY+2,NZ+2,-1,-1,-1>(i  ,j-1,k  ))<isolevel) BI(n)=true  ;
+        if(FI(n)<isolevel != FG(Inego<NX+2,NY+2,NZ+2,-1,-1,-1>(i  ,j+1,k  ))<isolevel) BI(n)=true  ;
+        if(FI(n)<isolevel != FG(Inego<NX+2,NY+2,NZ+2,-1,-1,-1>(i  ,j  ,k-1))<isolevel) BI(n)=true  ;
+        if(FI(n)<isolevel != FG(Inego<NX+2,NY+2,NZ+2,-1,-1,-1>(i  ,j  ,k+1))<isolevel) BI(n)=true  ;
+      } );
+    }
+
     /* ---------------------------------------------------------------------- */
     /* ---------------------------------------------------------------------- */
     /* ---------------------------------------------------------------------- */
@@ -51,44 +72,8 @@ class Ikat {
       if(cartcomm.z.rank()==cartcomm.z.size()-1 && 
             param.present("periodic_z") && !param.getbool("periodic_z")) MZ=NZ;
 
-      Kokkos::View<bool *> BI("BI", NI);
-      {
-      Kokkos::View<bool *> BG("BG", NG);
-      Kokkos::View<bool *> BH("BH", NH);
-
-      Kokkos::parallel_for(NG, KOKKOS_LAMBDA(const size_t& n) { BG(n)=false; } );
-      Kokkos::parallel_for(NG, KOKKOS_LAMBDA(const size_t& n) {
-          int      i,j,k;
-          TUP::tie(i,j,k) = Inego<NX+1,NY+1,NZ+1>(n);
-          if( i<MX-1) {
-            size_t n1     = Inego<NX+1,NY+1,NZ+1>(i+1, j  , k  );
-            if( (FG(n)<isolevel) != (FG(n1)<isolevel) ) BG(n)=BG(n1)=true;
-          }
-          if( j<MY-1) {
-            size_t n1     = Inego<NX+1,NY+1,NZ+1>(i  , j+1, k  );
-            if( (FG(n)<isolevel) != (FG(n1)<isolevel) ) BG(n)=BG(n1)=true;
-          }
-          if( k<MZ-1) {
-            size_t n1     = Inego<NX+1,NY+1,NZ+1>(i  , j  , k+1);
-            if( (FG(n)<isolevel) != (FG(n1)<isolevel) ) BG(n)=BG(n1)=true;
-          }
-      } );
-
-      Gossamer<bool, NX+1, NY+1, NZ+1, 1, 0, 1, 0, 1, 0>::fill_ghost(BG, BH, true, false);
-      Kokkos::parallel_for(NI, KOKKOS_LAMBDA (const size_t& n){
-          int      i, j, k;
-          TUP::tie(i, j, k) =   Inego<NX  , NY  , NZ              >(n            ) ;
-          size_t          m =   Inego<NX+2, NY+2, NZ+2, -1, -1, -1>(i  , j  , k  ) ;
-                      BI(n) =BH(Inego<NX+2, NY+2, NZ+2, -1, -1, -1>(i  , j  , k  ));
-          if(i==0   ) BI(n)|=BH(Inego<NX+2, NY+2, NZ+2, -1, -1, -1>(i-1, j  , k  ));
-          if(i==NX-1) BI(n)|=BH(Inego<NX+2, NY+2, NZ+2, -1, -1, -1>(i+1, j  , k  ));
-          if(j==0   ) BI(n)|=BH(Inego<NX+2, NY+2, NZ+2, -1, -1, -1>(i  , j-1, k  ));
-          if(j==NY-1) BI(n)|=BH(Inego<NX+2, NY+2, NZ+2, -1, -1, -1>(i  , j+1, k  ));
-          if(k==0   ) BI(n)|=BH(Inego<NX+2, NY+2, NZ+2, -1, -1, -1>(i  , j  , k-1));
-          if(k==NZ-1) BI(n)|=BH(Inego<NX+2, NY+2, NZ+2, -1, -1, -1>(i  , j  , k+1));
-      } );
-      }
-
+      BoolYNFieldType BI("BI", NI);
+      mark_bounding_nodes(FI, isolevel, BI);
       {
       ScalarFieldType mag_grad("mag_grad", NI);
       MagGrad::calc_mag_grad(FI,mag_grad);
