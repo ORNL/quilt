@@ -53,7 +53,7 @@ class Ikat {
       double dely=param.getfloat("dely");
       double delz=param.getfloat("delz");
       double dinf=1e12*delx;
-      double dtol=1e-3*delx;
+      double dtol=1e-5*delx;
       if(dmax<=0.0) dmax=dinf; //if dmax is not specified or negative, use something very large
 
       assert(FI.dimension_0()==NI);
