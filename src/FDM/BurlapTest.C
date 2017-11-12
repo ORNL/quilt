@@ -4,6 +4,7 @@
 #include "FDM/Greige.h"
 #include "FDM/Burlap.h"
 #include "FDM/Ikat.h"
+#include "FDM/Suede.h"
 #include "init/ConcentricCylinders.h"
 #include "IO/CollectiveSingleFile.h"
 
@@ -41,19 +42,27 @@ int main(int argc, char *argv[]){
 
   Yarn::ScalarFieldType F("F", NP);
   Yarn::ScalarFieldType D("D", NP);
+  Kokkos::View<bool *> BB("BB", NP);
+  Kokkos::View<bool *> BI("BI", NP);
+
   if(globalcomm.rank()==0) printf("Initializing...\n");
   initConcentricCylinders(NP, NX, NY, NZ, F);
+  Ikat<NX, NY, NZ>::mark_bounding_nodes(F, 0.0, BB);
   Ikat<NX, NY, NZ>::compute_distance(F, 0.0, D);
 
-  Kokkos::View<bool *> BI("BI", NP);
   if(globalcomm.rank()==0) printf("Solving Bool field...\n");
   Burlap<NX,NY,NZ>::diffuse_extracell(F, 0.0, BI);
 
   Yarn::ScalarFieldType S ("S", NP);
   Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) {
-    S(n)=0.0;
-    if(BI(n)) S(n)=1.0;
+    S(n)=-1.0;
+    if(BB(n)) {
+      if(BI(n)) S(n)=1.0; else S(n)=0.0;
+    }
   } );
+
+  if(globalcomm.rank()==0) printf("Propagating velocity...\n");
+  Suede<NX,NY,NZ>::propagate(D, S);
 
   CollectiveWriteScalartoSingleFile("BurlapD.dat", NX, NY, NZ, D);
   {
