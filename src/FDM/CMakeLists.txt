@@ -16,3 +16,7 @@ add_test(GossamerTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 8 ${MPIEXEC_PREFLAGS} G
 add_executable(IkatTest IkatTest.C)
 target_link_libraries(IkatTest Init CollectiveSingleFile ${LIBRARIESLIST})
 add_test(IkatTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 18 ${MPIEXEC_PREFLAGS} IkatTest)
+
+add_executable(BurlapTest BurlapTest.C)
+target_link_libraries(BurlapTest Init CollectiveSingleFile ${LIBRARIESLIST})
+add_test(BurlapTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 8 ${MPIEXEC_PREFLAGS} BurlapTest)

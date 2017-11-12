@@ -36,7 +36,7 @@ void initConcentricCylinders
         double r2=sqrt(x1*x1+y1*y1)-rci; // Distance from inner cylinder
         double dist=std::min(std::abs(r1),std::abs(r2));
         Fq(i,j,k)=dist;
-        if(r1*r2>0.0) Fq(i,j,k) = -dist;
+        if(r1*r2<0.0) Fq(i,j,k) = -dist;
       }
     }
   }

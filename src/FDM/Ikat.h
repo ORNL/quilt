@@ -48,7 +48,6 @@ class Ikat {
     /* ---------------------------------------------------------------------- */
     static void compute_distance(ScalarFieldType FI, double isolevel, ScalarFieldType DI, double dmax=0.0) {
       const size_t NI=(NX  )*(NY  )*(NZ  );
-      const size_t NG=(NX+1)*(NY+1)*(NZ+1);
       const size_t NH=(NX+2)*(NY+2)*(NZ+2);
       double delx=param.getfloat("delx");
       double dely=param.getfloat("dely");
@@ -60,8 +59,6 @@ class Ikat {
       assert(FI.dimension_0()==NI);
       assert(DI.dimension_0()==NI);
 
-      Yarn::ScalarFieldType FG("FG", NG);
-      Gossamer<double, NX, NY, NZ, 0, 1, 0, 1, 0, 1>::fill_ghost(FI, FG);
       int MX=NX+1;
       int MY=NY+1;
       int MZ=NZ+1;
