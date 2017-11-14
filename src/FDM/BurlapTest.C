@@ -1,9 +1,8 @@
 #include <stdio.h>
-#include "GlobalVariables.h"
 #include "FDM/Yarn.h"
 #include "FDM/Greige.h"
-#include "FDM/Burlap.h"
 #include "FDM/Ikat.h"
+#include "FDM/Burlap.h"
 #include "FDM/Suede.h"
 #include "init/ConcentricCylinders.h"
 #include "IO/CollectiveSingleFile.h"

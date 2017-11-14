@@ -3,6 +3,7 @@
 
 #include "FDM/Yarn.h"
 
+void CollectiveArraytoSingleFile(char mode, std::string filename, int NX, int NY, int NZ, int NV, double *Fa);
 void CollectiveWriteScalartoSingleFile (std::string filename, int NX, int NY, int NZ,         Yarn::ScalarFieldType F);
 void CollectiveWriteVectortoSingleFile (std::string filename, int NX, int NY, int NZ, int NV, Yarn::VectorFieldType F);
 void CollectiveReadScalarfromSingleFile(std::string filename, int NX, int NY, int NZ,         Yarn::ScalarFieldType F);
