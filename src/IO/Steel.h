@@ -5,8 +5,10 @@
 #include <boost/serialization/access.hpp>
 #include <boost/serialization/base_object.hpp>
 
+template<typename T>
 struct vec3{
-    float x, y, z;
+    static_assert(std::is_floating_point<T>::value, "T in vec3 must be a floating point");
+    T x, y, z;
     friend class boost::serialization::access;
     template<class Archive>
     void serialize(Archive & ar, const unsigned int version) {
@@ -17,9 +19,9 @@ struct vec3{
 };
 
 struct tri3{
-    vec3 normal;
-    vec3 centroid;
-    vec3 vertex[3];
+    vec3<float> normal;
+    vec3<double> centroid;
+    vec3<float> vertex[3];
     friend class boost::serialization::access;
     template<class Archive>
     void serialize(Archive & ar, const unsigned int version) {

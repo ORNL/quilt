@@ -39,7 +39,7 @@ int main(int argc, char *argv[]){
   float xmax=-1e30, ymax=-1e30, zmax=-1e30;
   for(auto oneT: triangles) {
     for(int k=0; k<3; k++){
-      vec3 v=oneT.vertex[k];
+      auto v=oneT.vertex[k];
       if(v.x<xmin) xmin=v.x;
       if(v.x>xmax) xmax=v.x;
       if(v.y<ymin) ymin=v.y;
@@ -80,9 +80,9 @@ int main(int argc, char *argv[]){
         double z=grid.z(cartcomm.z.rank()*NZ+k);
         Dq(i,j,k)=1e30;
         for(auto oneT: triangles) {
-          vec3 n=oneT.normal;
+          auto n=oneT.normal;
           for(int m=0; m<3; m++) {
-            vec3 v=oneT.vertex[m];
+            auto v=oneT.vertex[m];
             int my=0, mz=0;
             double xvec=x-v.x;
             double yvec=y-v.y;
