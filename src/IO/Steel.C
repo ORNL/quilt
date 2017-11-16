@@ -4,13 +4,16 @@
 /* ---------------------------------------------------------------------- */
 Steel::Steel(std::string stlfile) {
   char buffer[80];
-  unsigned long num_triangles;
+  uint32_t num_triangles;
   short attr;
   tri3 oneT;
   std::ifstream fp(stlfile, std::ios::in | std::ios::binary);
+  if(!fp) { printf("Error opening STL file: %s\n",stlfile.c_str()); return;}
+  printf("Reading from STL file: %s\n",stlfile.c_str());
   fp.read(buffer, 80);
+  printf("STL File header: \"%s\"\n",buffer);
   fp.read((char *)&num_triangles, 4);
-  printf("Number of triangles in STL file = %4zu\n", num_triangles);
+  printf("Number of triangles in STL file = %4u\n", num_triangles);
   this->reserve(num_triangles);
   for(int i=0; i<num_triangles; i++){
     fp.read((char *)&(oneT.normal.x), 4);

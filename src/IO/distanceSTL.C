@@ -33,6 +33,7 @@ int main(int argc, char *argv[]){
   Steel triangles;
   if(globalcomm.rank()==0) triangles=Steel(stlfile);
   broadcast(globalcomm, triangles, 0);
+  if(triangles.size()==0) return(1);
 
   float xmin=+1e30, ymin=+1e30, zmin=+1e30;
   float xmax=-1e30, ymax=-1e30, zmax=-1e30;
