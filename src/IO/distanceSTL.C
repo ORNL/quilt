@@ -39,13 +39,13 @@ int main(int argc, char *argv[]){
   float xmax=-1e30, ymax=-1e30, zmax=-1e30;
   for(auto oneT: triangles) {
     for(int k=0; k<3; k++){
-      auto v=oneT.vertex[k];
-      if(v.x<xmin) xmin=v.x;
-      if(v.x>xmax) xmax=v.x;
-      if(v.y<ymin) ymin=v.y;
-      if(v.y>ymax) ymax=v.y;
-      if(v.z<zmin) zmin=v.z;
-      if(v.z>zmax) zmax=v.z;
+      vec3d v=oneT.vertex[k];
+      if(v(0,0)<xmin) xmin=v(0,0);
+      if(v(0,0)>xmax) xmax=v(0,0);
+      if(v(1,0)<ymin) ymin=v(1,0);
+      if(v(1,0)>ymax) ymax=v(1,0);
+      if(v(2,0)<zmin) zmin=v(2,0);
+      if(v(2,0)>zmax) zmax=v(2,0);
     }
   }
 
@@ -72,29 +72,62 @@ int main(int argc, char *argv[]){
   double *Da=new double[NX*NY*NZ];
   Pique<double> Dq(Da, NX, NY, NZ);
 
+  const double atol=1.e-3;
+  const double dtol=1.e-3;
   for(int k=0; k<NZ; k++){
     for(int j=0; j<NY; j++){
       for(int i=0; i<NX; i++){
-        double x=grid.x(cartcomm.x.rank()*NX+i);
-        double y=grid.y(cartcomm.y.rank()*NY+j);
-        double z=grid.z(cartcomm.z.rank()*NZ+k);
+        vec3d P ( grid.x(cartcomm.x.rank()*NX+i),
+                  grid.y(cartcomm.y.rank()*NY+j),
+                  grid.z(cartcomm.z.rank()*NZ+k)  );
         Dq(i,j,k)=1e30;
         for(auto oneT: triangles) {
-          auto n=oneT.normal;
-          for(int m=0; m<3; m++) {
-            auto v=oneT.vertex[m];
-            int my=0, mz=0;
-            double xvec=x-v.x;
-            double yvec=y-v.y;
-            double zvec=z-v.z;
-            double d=sqrt(xvec*xvec+yvec*yvec+zvec*zvec);
-            if( (xvec*n.x+yvec*n.y+zvec*n.z)<0 ) d=-d;
-            if(std::abs(d)<std::abs(Dq(i,j,k))) Dq(i,j,k)=d;
+          vec3d V[3] = {oneT.vertex[0], oneT.vertex[1], oneT.vertex[2]};
+          vec3d N = oneT.normal;
+          vec3d C = oneT.centroid;
+          bool stop = false;
+          // distance from plane
+          vec3d Q = P-(N.dot(P-C))*N;
+          vec3d QP=P-Q;
+          vec3d V0Q =   Q-V[0],
+                V1Q =   Q-V[1],
+                V2Q =   Q-V[2],
+                V0V1=V[1]-V[0],
+                V0V2=V[2]-V[0];
+          vec3d A1=V0Q.cross(V1Q),
+                A2=V1Q.cross(V2Q),
+                A3=V2Q.cross(V0Q),
+                AT=V0V1.cross(V0V2);
+          if(std::fabs(A1.norm()+A2.norm()+A3.norm()-AT.norm()) < atol) {
+            if(QP.norm()<std::fabs(Dq(i,j,k))) {
+              Dq(i,j,k) = QP.norm();
+              if(QP.dot(N)<0.0) Dq(i,j,k)=-Dq(i,j,k);
+            }
+            continue;
           }
-        }
-      }
-    }
-  }
+          // distances from edges
+          for(int m=0; m<3; m++) {
+            int mp1=(m+1)%3;
+            vec3d L = V[mp1]-V[m];
+                  L = L/L.norm();
+            vec3d R = V[m]+L.dot(P-V[m])*L;
+            vec3d RP= P-R;
+            vec3d V1R =     R-V[m]  ,
+                  V2R =     R-V[mp1],
+                  V1V2=V[mp1]-V[m]  ;
+            if((V1R.norm()+V2R.norm()-V1V2.norm())<dtol) {
+              if(RP.norm()<std::fabs(Dq(i,j,k))) Dq(i,j,k) = RP.norm();
+            }
+          }
+          // distances from vertices
+          for(int m=0; m<3; m++) {
+            vec3d VP = P-V[m];
+            if(VP.norm()<std::fabs(Dq(i,j,k))) Dq(i,j,k) = VP.norm();
+          }
+        } // triangles loop
+      } // i loop
+    } // j loop
+  } // k loop
 
   CollectiveArraytoSingleFile('w', "stlD.dat", NX, NY, NZ, 1, Da);
   {
