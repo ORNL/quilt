@@ -26,7 +26,7 @@ find_package(silo REQUIRED)
 include_directories(${SILO_INCLUDE_DIRS})
 find_package(HDF5 REQUIRED)
 include_directories(${HDF5_INCLUDE_DIRS})
-find_package(Eigen3 3.3 REQUIRED)
+find_package(Eigen3 3.3)
 include_directories(${EIGEN3_INCLUDE_DIRS})
 
 #----------------------------------------------------------------------
