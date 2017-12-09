@@ -65,9 +65,9 @@ int main(int argc, char *argv[]){
   cartcomm=Corduroy(globalcomm, px, py, pz);
 
   double dely=(ymax-ymin)/double(NY*py);
-  double delx=(xmax-xmin)/double(NX*px);
-  double delz=dely;
-  grid=Greige(xmin, ymin, 0.5*(zmin+zmax)-0.5*(NZ*pz-1)*delz, delx, dely, delz);
+  double delz=(zmax-zmin)/double(NZ*pz);
+  double delx=dely;
+  grid=Greige(0.5*(xmin+xmax)-0.5*(NX*px-1)*delx, ymin, zmin, delx, dely, delz);
 
   double *Da=new double[NX*NY*NZ];
   Pique<double> Dq(Da, NX, NY, NZ);
