@@ -29,6 +29,13 @@ class Hackmanite {
   public:
     static void calcRHS(ScalarFieldType F, ScalarFieldType dFdt){
       const size_t NI=(NX  )*(NY  )*(NZ  );
+      ScalarFieldType   S("S"  , NI);
+      Kokkos::parallel_for( NI, KOKKOS_LAMBDA (const size_t n) { S(n)=1.0; } );
+      calcRHS(F, S, dFdt);
+    }
+
+    static void calcRHS(ScalarFieldType F, ScalarFieldType S, ScalarFieldType dFdt) {
+      const size_t NI=(NX  )*(NY  )*(NZ  );
       const size_t NG=(NX+2)*(NY+2)*(NZ+2);
       const size_t NH=(NX+4)*(NY+4)*(NZ+4);
       double delx=param.getfloat("delx");
@@ -112,7 +119,7 @@ class Hackmanite {
           double Gp = sqrt(Fxm_mx*Fxm_mx+Fxp_mn*Fxp_mn+Fym_mx*Fym_mx+Fyp_mn*Fyp_mn+Fzm_mx*Fzm_mx+Fzp_mn*Fzp_mn);
           double Gm = sqrt(Fxp_mx*Fxp_mx+Fxm_mn*Fxm_mn+Fyp_mx*Fyp_mx+Fym_mn*Fym_mn+Fzp_mx*Fzp_mx+Fzm_mn*Fzm_mn);
 
-          double c=1.0;
+          double c=S(n);
           dFdt(n)=std::fmax(c,0.0)*Gp+std::fmin(c,0.0)*Gm;
       } );
     };
