@@ -1,6 +1,6 @@
 #!/bin/bash
-#PBS -N buildtest
-#PBS -A STF006
+#PBS -N quiltn
+#PBS -A CMB132
 #PBS -j oe
 #PBS -o /ccs/home/rsankar/quilt/workspace/$PBS_JOBID.txt
 #PBS -q eos
