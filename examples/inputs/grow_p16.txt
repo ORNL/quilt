@@ -1,0 +1,13 @@
+numtimesteps         20
+checkpointfrequency  1
+timestepsize         0.1
+px                   1
+py                   4
+pz                   4
+periodic_x           false
+periodic_y           true
+periodic_z           true
+xmin                -5.339685753e-01
+delx                 0.130208333
+dely                 0.130208333
+delz                 0.130208333

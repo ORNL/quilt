@@ -1,0 +1,178 @@
+#include <chrono>
+#include "boost/mpi.hpp"
+#include "boost/mpi/collectives.hpp"
+#include "GlobalVariables.h"
+#include "FDM/Yarn.h"
+#include "FDM/Corduroy.h"
+#include "RunParams.h"
+#include "Utils.h"
+#include "FDM/Ikat.h"
+#include "IO/CollectiveSingleFile.h"
+#include "Gypsum.h"
+
+typedef Yarn::ScalarFieldType ScalarFieldType;
+typedef Yarn::VectorFieldType VectorFieldType;
+
+const int NX=16, NY=16, NZ=16;
+size_t NP=NX*NY*NZ;
+
+Corduroy cartcomm;
+RunParams param;
+boost::mpi::communicator globalcomm;
+Greige grid;
+
+double simtime=0.0;
+double timestepsize=0.0;
+double last_checkpoint_simtime=0.0;
+
+/* ---------------------------------------------------------------------- */
+int main(int argc, char *argv[]){
+  boost::mpi::environment env(argc, argv);
+
+  int opt; std::string bovinitfile, inputfile;
+  while ((opt = getopt(argc, argv, "i:b:")) != -1) {
+    switch (opt) {
+    case 'i':
+      inputfile=std::string(optarg);
+      break;
+    case 'b':
+      bovinitfile=std::string(optarg);
+      break;
+    default: /* '?' */
+      fprintf(stderr, "Usage: %s [-i inputfile] [-b bovinitfile] \n", argv[0]);
+      exit(EXIT_FAILURE);
+    }
+  }
+  param=RunParams(globalcomm, inputfile);
+  if(globalcomm.rank()==0) param.print();
+
+  int px=param.getint("px");
+  int py=param.getint("py");
+  int pz=param.getint("pz");
+  cartcomm=Corduroy(globalcomm, px, py, pz);
+
+  double xmin=param.getfloat("xmin");
+  double delx=param.getfloat("delx");
+  double dely=param.getfloat("dely");
+  double delz=param.getfloat("delz");
+  grid=Greige(xmin, 0.0, 0.0, delx, dely, delz);
+
+  if(globalcomm.rank()==0){
+    double dx=delx;
+    double dy=dely;
+    double dz=delz;
+    std::cout << "Run started on " << Utils::now("%c") << std::endl;
+    std::cout << "Initialized MPI with " << globalcomm.size() << " ranks\n";
+    std::cout << "MPI toplogy is       ("               << px << "," << py << "," << pz << ")\n";
+    std::cout << "Per MPI problem size ("               << NX << "," << NY << "," << NZ << ")\n";
+    std::cout << "Grid spacing in um   ("               << dx << "," << dy << "," << dz << ") \n";
+  };
+
+  Kokkos::initialize();
+  if(globalcomm.rank()==0) Kokkos::DefaultExecutionSpace::print_configuration(std::cout);
+
+  /* ---------------------------------------------------------------------- */
+  // Begin initialization
+  ScalarFieldType D("D", NP);
+  {
+  ScalarFieldType F("F", NP);
+  CollectiveReadScalarfromSingleFile(bovinitfile, NX, NY, NZ, F);
+  Ikat<NX, NY, NZ>::compute_distance(F, 0.0, D);
+  char timeext[20];
+  sprintf(timeext,"%.5E", simtime);
+  CollectiveWriteScalartoSingleFile("./data/D-"+std::string(timeext)+".dat", NX, NY, NZ, D);
+  if(globalcomm.rank()==0) {
+  FILE * bovfile = fopen(std::string("./data/D-"+std::string(timeext)+".bov").c_str(), "w");
+  fprintf(bovfile, "DATA_FILE: D-%s.dat\n",timeext);
+  fprintf(bovfile, "DATA_SIZE: %4d %4d %4d\n", NX*px, NY*py, NZ*pz);
+  fprintf(bovfile, "DATA_FORMAT: DOUBLE\n");
+  fprintf(bovfile, "VARIABLE: D\n");
+  fprintf(bovfile, "BRICK_ORIGIN: %+12.9e %+12.9e %+12.9e\n",
+                      grid.x(0),                 grid.y(0),                 grid.z(0));
+  fprintf(bovfile, "BRICK_SIZE:   %+12.9e %+12.9e %+12.9e\n",
+      grid.x(NX*px-1)-grid.x(0), grid.y(NY*py-1)-grid.y(0), grid.z(NZ*pz-1)-grid.z(0));
+  fclose(bovfile);
+  }
+  }
+
+  /* ---------------------------------------------------------------------- */
+  typedef std::chrono::high_resolution_clock Time;
+  typedef std::chrono::duration<float> fsec;
+  auto start_clock=Time::now();
+  timestepsize=param.getfloat("timestepsize");
+  for (int timestepcount=1; timestepcount<=param.getint("numtimesteps"); timestepcount++) {// Begin time loop
+    /* ---------------------------------------------------------------------- */
+    // Other exit conditions to break out of the time loop
+    if ( param.present("maxsimtime") && simtime > param.getfloat("maxsimtime") ) break ;
+    auto current_clock=Time::now();
+    fsec fs=current_clock-start_clock;
+    if ( param.present("maxwalltime") && fs.count()/3600.0>param.getfloat("maxwalltime") ) break;
+    /* ---------------------------------------------------------------------- */
+    // --------------------------- Begin RK loop ------------------------------------
+    {
+    double dt=timestepsize;
+    ScalarFieldType K1("K1", NP);
+    ScalarFieldType K2("K2", NP);
+    ScalarFieldType K3("K3", NP);
+    ScalarFieldType K4("K4", NP);
+    ScalarFieldType DP("DP", NP);
+
+    Kokkos::parallel_for(NP, KOKKOS_LAMBDA (const size_t& n) {
+      DP(n) = D(n);
+    } );
+    Gypsum<NX,NY,NZ>::calcRHS(DP, K1);
+
+    Kokkos::parallel_for(NP, KOKKOS_LAMBDA (const size_t& n) {
+      DP(n) = D(n)-0.5*dt*K1(n);
+    } );
+    Gypsum<NX,NY,NZ>::calcRHS(DP, K2);
+
+    Kokkos::parallel_for(NP, KOKKOS_LAMBDA (const size_t& n) {
+      DP(n) = D(n)-0.5*dt*K2(n);
+    } );
+    Gypsum<NX,NY,NZ>::calcRHS(DP, K3);
+
+    Kokkos::parallel_for(NP, KOKKOS_LAMBDA (const size_t& n) {
+      DP(n) = D(n)-1.0*dt*K3(n);
+    } );
+    Gypsum<NX,NY,NZ>::calcRHS(DP, K4);
+
+    Kokkos::parallel_for(NP, KOKKOS_LAMBDA (const size_t& n) {
+      DP(n) = D(n)-dt*(K1(n)+2.0*K2(n)+2.0*K3(n)+K4(n))/6.0;
+    } );
+    Ikat<NX, NY, NZ>::compute_distance(DP, 0.0, D);
+    }
+    // ----------------------------- End RK loop ---------------------------------------
+    simtime+=timestepsize;
+    /* ---------------------------------------------------------------------- */
+    //checkpoint under these conditions
+    if( ( param.present("checkpointfrequency") && timestepcount%param.getint("checkpointfrequency")==0 )  ||
+        ( param.present("checkpointinterval") && simtime>last_checkpoint_simtime+param.getfloat("checkpointinterval") )
+      ) {
+      char timeext[20];
+      sprintf(timeext,"%.5E", simtime);
+      last_checkpoint_simtime=simtime;
+      CollectiveWriteScalartoSingleFile("./data/D-"+std::string(timeext)+".dat", NX, NY, NZ, D);
+      if(globalcomm.rank()==0) {
+      FILE * bovfile = fopen(std::string("./data/D-"+std::string(timeext)+".bov").c_str(), "w");
+      fprintf(bovfile, "DATA_FILE: D-%s.dat\n",timeext);
+      fprintf(bovfile, "DATA_SIZE: %4d %4d %4d\n", NX*px, NY*py, NZ*pz);
+      fprintf(bovfile, "DATA_FORMAT: DOUBLE\n");
+      fprintf(bovfile, "VARIABLE: D\n");
+      fprintf(bovfile, "BRICK_ORIGIN: %+12.9e %+12.9e %+12.9e\n",
+                          grid.x(0),                 grid.y(0),                 grid.z(0));
+      fprintf(bovfile, "BRICK_SIZE:   %+12.9e %+12.9e %+12.9e\n",
+          grid.x(NX*px-1)-grid.x(0), grid.y(NY*py-1)-grid.y(0), grid.z(NZ*pz-1)-grid.z(0));
+      fclose(bovfile);
+      }
+    };
+    /* ---------------------------------------------------------------------- */
+  } // End time loop
+  auto finish_clock=Time::now();
+  fsec fs=finish_clock-start_clock;
+  if(globalcomm.rank()==0) printf("Time taken per step is %6.3f (secs) \n", fs.count()/param.getint("numtimesteps"));
+
+  /* ---------------------------------------------------------------------- */
+  Kokkos::finalize();
+}
+

@@ -89,3 +89,5 @@ add_executable(SingleVortexTest SingleVortexTest.C)
 target_link_libraries(SingleVortexTest Init CollectiveSingleFile Limestone ${LIBRARIESLIST})
 add_test(SingleVortexCITest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 4 ${MPIEXEC_PREFLAGS} SingleVortexTest -i ${PROJECT_EXAMPLE_DIR}/inputs/shearfieldinput128_10steps.txt)
 
+add_executable(Grow Grow.C)
+target_link_libraries(Grow CollectiveSingleFile Limestone ${LIBRARIESLIST})
