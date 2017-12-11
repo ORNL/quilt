@@ -50,7 +50,7 @@ int main(int argc, char *argv[]){
   }
 
   if(globalcomm.rank()==0)
-      printf("Geometry bounds are [xyz][min,max]= %13.5e %13.5e %13.5e %13.5e %13.5e %13.5e\n",
+      printf("STL geometry bounds are [xyz][min,max]= %12.9e %12.9e %12.9e %12.9e %12.9e %12.9e\n",
                             xmin, xmax, ymin, ymax, zmin, zmax);
 
   param=RunParams(globalcomm, inputfile);
@@ -68,6 +68,8 @@ int main(int argc, char *argv[]){
   double delz=(zmax-zmin)/double(NZ*pz);
   double delx=dely;
   grid=Greige(0.5*(xmin+xmax)-0.5*(NX*px-1)*delx, ymin, zmin, delx, dely, delz);
+  if(globalcomm.rank()==0)
+      printf("Brick expanded geometry bounds are [xmin,xmax]= %12.9e %12.9e\n", grid.x(0), grid.x(NX*px-1));
 
   double *Da=new double[NX*NY*NZ];
   Pique<double> Dq(Da, NX, NY, NZ);
