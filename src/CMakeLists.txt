@@ -9,9 +9,6 @@ enable_language(Fortran)
 #----------------------------------------------------------------------
 set(PROJECT_TPL_DIR ${CMAKE_SOURCE_DIR}/../TPLs)
 set(PROJECT_EXAMPLE_DIR ${CMAKE_SOURCE_DIR}/../examples)
-if(NOT Eigen3_DIR)
-  set(Eigen3_DIR ${PROJECT_TPL_DIR}/Eigen3/share/eigen3/cmake)
-endif()
 
 #----------------------------------------------------------------------
 set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} ${PROJECT_TPL_DIR}/cmake/Modules)
