@@ -20,3 +20,7 @@ add_test(IkatTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 18 ${MPIEXEC_PREFLAGS} Ikat
 add_executable(BurlapTest BurlapTest.C)
 target_link_libraries(BurlapTest Init CollectiveSingleFile ${LIBRARIESLIST})
 add_test(BurlapTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 8 ${MPIEXEC_PREFLAGS} BurlapTest)
+
+add_executable(LegranditeTest LegranditeTest.C)
+target_link_libraries(LegranditeTest ${LIBRARIESLIST})
+add_test(LegranditeTest LegranditeTest)

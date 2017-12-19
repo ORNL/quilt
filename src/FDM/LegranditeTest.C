@@ -1,0 +1,83 @@
+#include "Yarn.h"
+#include "Inego.h"
+#include "Legrandite.h"
+
+#include <Kokkos_Random.hpp>
+
+const int NX=115, NY= 84, NZ= 93; // Per MPI rank problem size
+const size_t NP=NX*NY*NZ;
+const int NH=1;
+const float mx=1.4, my=0.8, mz=1.1; //No. of full waves across NX, NY, NZ
+
+class DustTest {
+  private:
+    typedef Kokkos::Random_XorShift64_Pool<> GeneratorPool;
+  public:
+    Yarn::VectorFieldType loc; 
+
+    DustTest() {
+      loc   = Kokkos::View<double [NP][3] > ("loc"  );
+      GeneratorPool pool(23791);
+      Kokkos::parallel_for(NP, init_position(pool, loc));
+    };
+    /* ---------------------------------------------------------------------- */
+    struct init_position {
+      GeneratorPool pool;
+      Yarn::VectorFieldType loc;
+      //constructor
+      init_position(GeneratorPool pool_, Yarn::VectorFieldType loc_)
+        : pool(pool_), loc(loc_) { } ;
+      KOKKOS_INLINE_FUNCTION
+      void operator()(const size_t n) const {
+        GeneratorPool::generator_type gen = pool.get_state();
+        loc(n,0)=gen.drand(NX);
+        loc(n,1)=gen.drand(NY);
+        loc(n,2)=gen.drand(NZ);
+        pool.free_state(gen);
+      }
+    };
+    /* ---------------------------------------------------------------------- */
+};
+
+int main(int argc, char *argv[]){
+  Kokkos::initialize();
+
+  double pi=4.0*atan(1.0);
+  const size_t NG=(NX+1+2*NH)*(NY+1+2*NH)*(NZ+1+2*NH);
+  Yarn::ScalarFieldType F("F", NG);
+
+  Kokkos::parallel_for(NG, KOKKOS_LAMBDA (const size_t& n) {
+      int      i, j, k;
+      TUP::tie(i, j, k) =   Inego<NX+1+2*NH, NY+1+2*NH, NZ+1+2*NH, -NH, -NH, -NH>(n) ;
+      double kx=2.0*pi*mx/NX;
+      double ky=2.0*pi*my/NY;
+      double kz=2.0*pi*mz/NZ;
+      F (n)= cos(i*kx)
+           * cos(j*ky)
+           * cos(k*kz);
+  } );
+
+  DustTest tracers;
+  Yarn::ScalarFieldType P("P", NP);
+  Yarn::ScalarFieldType Q("Q", NP);
+
+  Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) {
+      double kx=2.0*pi*mx/NX;
+      double ky=2.0*pi*my/NY;
+      double kz=2.0*pi*mz/NZ;
+      Q (n)= cos(tracers.loc(n,0)*kx)
+           * cos(tracers.loc(n,1)*ky)
+           * cos(tracers.loc(n,2)*kz);
+  } );
+
+  Legrandite<NX, NY, NZ, NH>::interpolate(F, tracers.loc, P);
+
+  double err;
+  Kokkos::parallel_reduce(NP, KOKKOS_LAMBDA(const size_t& n, double& lsum) { lsum+=(P(n)-Q(n))*(P(n)-Q(n)); }, err);
+  err=sqrt(err/double(NP));
+  printf("NH NY NX NZ are %1d %4d %4d %4d\n", NH, NX, NY, NZ);
+  printf("L2 norm error is %12.5e\n", err);
+
+  Kokkos::finalize();
+  return(0);
+}
