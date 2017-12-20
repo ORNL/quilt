@@ -32,7 +32,6 @@ class Burlap {
       int iter=0, nupdt;
       do {
         iter++;
-        int update=0;
         BoolYNFieldType BG("BG", NG);
         Gossamer<bool, NX, NY, NZ, 1, 1, 1, 1, 1, 1>::fill_ghost(BI, BG, true, true);
         Kokkos::parallel_for(NI, KOKKOS_LAMBDA(const size_t& n) { if(!BI(n)) {

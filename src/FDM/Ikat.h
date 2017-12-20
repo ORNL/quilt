@@ -59,16 +59,6 @@ class Ikat {
       assert(FI.dimension_0()==NI);
       assert(DI.dimension_0()==NI);
 
-      int MX=NX+1;
-      int MY=NY+1;
-      int MZ=NZ+1;
-      if(cartcomm.x.rank()==cartcomm.x.size()-1 && 
-            param.present("periodic_x") && !param.getbool("periodic_x")) MX=NX;
-      if(cartcomm.y.rank()==cartcomm.y.size()-1 && 
-            param.present("periodic_y") && !param.getbool("periodic_y")) MY=NY;
-      if(cartcomm.z.rank()==cartcomm.z.size()-1 && 
-            param.present("periodic_z") && !param.getbool("periodic_z")) MZ=NZ;
-
       BoolYNFieldType BI("BI", NI);
       mark_bounding_nodes(FI, isolevel, BI);
       {
