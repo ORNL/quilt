@@ -24,13 +24,9 @@ bsub -b $NEXTRUNTIME /ccs/home/rsankar/quilt/examples/scripts/summitdev_nightly_
 
 export CTEST_SITE="summitdev.ccs.ornl.gov"
 export   BOOST_DIR=$HOME/mysw/summitdev_gcc540/boost-1.61.0
-export  KOKKOS_DIR=$HOME/mysw/summitdev_gcc540/kokkosCuda8.0.54_da31444
+export  KOKKOS_DIR=$HOME/mysw/summitdev_gcc540/kokkosCuda9.0.69_62e760f
 export    SILO_DIR=$HOME/mysw/summitdev_gcc540/silo-4.10.2
 export    HDF5_DIR=$HOME/mysw/summitdev_gcc540/hdf5-1.10.1
-
-EXE=$LS_SUBCWD/Usr/DTMS.out
-LAUNCHER=$LS_SUBCWD/run.sh
-SIZE=$LSB_DJOB_NUMPROC
 
 ctest -S $HOME/quilt/examples/scripts/summitdev_nightly_cuda.cmake -VV
 
