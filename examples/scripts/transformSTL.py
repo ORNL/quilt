@@ -25,6 +25,6 @@ for p in weave.points:
   maxy = max(p[stl.Dimension.Y], maxy)
   maxz = max(p[stl.Dimension.Z], maxz)
 
-sys.stdout.write("STL max x/y/z are %f %f %f\n" % ( maxx, maxy, maxz));
+sys.stdout.write("STL max x/y/z are %12.9e %12.9e %12.9e\n" % ( maxx, maxy, maxz));
 
 weave.save('plainT.stl')
