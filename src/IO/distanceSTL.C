@@ -56,6 +56,15 @@ int main(int argc, char *argv[]){
   param=RunParams(globalcomm, inputfile);
   if(globalcomm.rank()==0) param.print();
 
+  if(param.present("ymin")) ymin=param.getfloat("ymin");
+  if(param.present("ymax")) ymax=param.getfloat("ymax");
+  if(param.present("zmin")) zmin=param.getfloat("zmin");
+  if(param.present("zmax")) zmax=param.getfloat("zmax");
+
+  if(globalcomm.rank()==0)
+      printf("STL geometry bounds are [xyz][min,max]= %12.9e %12.9e %12.9e %12.9e %12.9e %12.9e\n",
+                            xmin, xmax, ymin, ymax, zmin, zmax);
+
   int NX=param.getint("NX");
   int NY=param.getint("NY");
   int NZ=param.getint("NZ");
@@ -68,8 +77,10 @@ int main(int argc, char *argv[]){
   double delz=(zmax-zmin)/double(NZ*pz);
   double delx=dely;
   grid=Greige(0.5*(xmin+xmax)-0.5*(NX*px-1)*delx, ymin, zmin, delx, dely, delz);
-  if(globalcomm.rank()==0)
+  if(globalcomm.rank()==0) {
       printf("Brick expanded geometry bounds are [xmin,xmax]= %12.9e %12.9e\n", grid.x(0), grid.x(NX*px-1));
+      printf("Mesh resolutions: del[xyz] = %12.9e %12.9e %12.9e\n", delx, dely, delz);
+  }
 
   double *Da=new double[NX*NY*NZ];
   Pique<double> Dq(Da, NX, NY, NZ);
@@ -87,6 +98,7 @@ int main(int argc, char *argv[]){
           vec3d V[3] = {oneT.vertex[0], oneT.vertex[1], oneT.vertex[2]};
           vec3d N = oneT.normal;
           vec3d C = oneT.centroid;
+          if((P-C).norm()>10.0*delx) continue;//Ignore triangles that are too far
           bool stop = false;
           // distance from plane
           vec3d Q = P-(N.dot(P-C))*N;
