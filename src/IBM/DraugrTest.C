@@ -2,12 +2,12 @@
 #include "FDM/Yarn.h"
 #include "FDM/Greige.h"
 #include "FDM/Ikat.h"
-#include "init/Sphere.h"
+#include "init/Ellipsoid.h"
 #include "IBM/Draugr.h"
 #include "IO/CollectiveSingleFile.h"
 
-const int NX=32, NY=32, NZ=32;
-const int px=2 , py=2 , pz=2 ;
+const int NX=24, NY=30, NZ=28;
+const int px=2 , py=2 , pz=3 ;
 
 RunParams param;
 boost::mpi::communicator globalcomm;
@@ -38,8 +38,9 @@ int main(int argc, char *argv[]){
   Yarn::ScalarFieldType D("D", NP);
   Yarn::ScalarFieldType P ("P", NP);
   if(globalcomm.rank()==0) printf("Initializing...\n");
-  initSphere(NP, NX, NY, NZ, D);
+  initEllipsoid(NP, NX, NY, NZ, D);
   Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) {
+    D(n)-=50.0;
     P(n)=0.0;
     if(D(n)>0.0) P(n)=D(n);
   } );
