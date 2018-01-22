@@ -42,7 +42,7 @@ int main(int argc, char *argv[]){
   Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) {
     D(n)-=50.0;
     P(n)=0.0;
-    if(D(n)>0.0) P(n)=D(n);
+    if(D(n)>0.0) P(n)=0.73*D(n);
   } );
   Draugr<NX,NY,NZ>::apply_ibc(P, D);
 
@@ -51,7 +51,7 @@ int main(int argc, char *argv[]){
 
   double err=0.0, cnt=0.0;
   Kokkos::parallel_reduce(NP, KOKKOS_LAMBDA(const size_t& n, double& lsum) {
-    if(D(n)<0.0 && BB(n)) lsum+=(P(n)-D(n))*(P(n)-D(n));
+    if(D(n)<0.0 && BB(n)) lsum+=(P(n)-0.73*D(n))*(P(n)-0.73*D(n));
   }, err);
   Kokkos::parallel_reduce(NP, KOKKOS_LAMBDA(const size_t& n, double& lsum) {
     if(D(n)<0.0 && BB(n)) lsum+=1.0;
@@ -63,6 +63,7 @@ int main(int argc, char *argv[]){
 
   if(globalcomm.rank()==0) printf("L2 err is %12.7e\n", err);
   Kokkos::finalize();
+  if(err>1e-14) return(1);
   return(0);
 }
 
