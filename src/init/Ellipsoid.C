@@ -15,7 +15,7 @@ void initEllipsoid(const size_t NP, const int NX, const int NY, const int NZ, Ya
   for(int k=0; k<NZ; k++){
     for(int j=0; j<NY; j++){
       for(int i=0; i<NX; i++){
-        const double ax=1.0, ay=2.0, az=3.0;
+        double ax=sqrt(2.0), ay=sqrt(5.0), az=sqrt(7.0);
         double x =grid.x(cartcomm.x.rank()*NX+i);
         double y =grid.y(cartcomm.y.rank()*NY+j);
         double z =grid.z(cartcomm.z.rank()*NZ+k);
