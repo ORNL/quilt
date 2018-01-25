@@ -35,7 +35,7 @@ int main(int argc, char *argv[]){
     std::cout << "Per MPI problem size ("               << NX << "," << NY << "," << NZ << ")\n";
   };
 
-  auto func = [](double x){return 1.37*x;};
+  auto func = KOKKOS_LAMBDA(double x){return 1.37*x;};
   Yarn::ScalarFieldType D("D", NP);
   Yarn::ScalarFieldType P ("P", NP);
   if(globalcomm.rank()==0) printf("Initializing...\n");
