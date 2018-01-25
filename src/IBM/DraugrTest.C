@@ -35,6 +35,7 @@ int main(int argc, char *argv[]){
     std::cout << "Per MPI problem size ("               << NX << "," << NY << "," << NZ << ")\n";
   };
 
+  auto func = [](double x){return 0.73*x;};
   Yarn::ScalarFieldType D("D", NP);
   Yarn::ScalarFieldType P ("P", NP);
   if(globalcomm.rank()==0) printf("Initializing...\n");
@@ -42,7 +43,7 @@ int main(int argc, char *argv[]){
   Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) {
     D(n)-=50.0;
     P(n)=0.0;
-    if(D(n)>0.0) P(n)=0.73*D(n);
+    if(D(n)>0.0) P(n)=func(D(n));
   } );
   Draugr<NX,NY,NZ>::apply_ibc(P, D);
 
@@ -51,7 +52,7 @@ int main(int argc, char *argv[]){
 
   double err=0.0, cnt=0.0;
   Kokkos::parallel_reduce(NP, KOKKOS_LAMBDA(const size_t& n, double& lsum) {
-    if(D(n)<0.0 && BB(n)) lsum+=(P(n)-0.73*D(n))*(P(n)-0.73*D(n));
+    if(D(n)<0.0 && BB(n)) lsum+=(P(n)-func(D(n)))*(P(n)-func(D(n)));
   }, err);
   Kokkos::parallel_reduce(NP, KOKKOS_LAMBDA(const size_t& n, double& lsum) {
     if(D(n)<0.0 && BB(n)) lsum+=1.0;
