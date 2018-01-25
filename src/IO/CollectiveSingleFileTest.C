@@ -28,7 +28,7 @@ int main(int argc, char *argv[]){
 
   if(globalcomm.rank()==0){
     std::cout << "Initialized MPI with " << globalcomm.size() << " ranks\n";
-    std::cout << "Partitioned to cartesian topology  (" << px << "," << py << "," << pz << ")\n"; 
+    std::cout << "Partitioned to cartesian topology  (" << px << "," << py << "," << pz << ")\n";
     std::cout << "Per MPI problem size ("               << NX << "," << NY << "," << NZ << ")\n";
   };
 
@@ -36,19 +36,8 @@ int main(int argc, char *argv[]){
   initEllipsoid(NP, NX, NY, NZ, F);
 
   CollectiveWriteScalartoSingleFile("../data/EllipsoidF.dat", NX, NY, NZ, F);
-
-  {
-  FILE * bovfile = fopen("../data/EllipsoidF.bov", "w");
-  fprintf(bovfile, "DATA_FILE: EllipsoidF.dat\n"); 
-  fprintf(bovfile, "DATA_SIZE: %4d %4d %4d\n", NX*px, NY*py, NZ*pz);
-  fprintf(bovfile, "DATA_FORMAT: DOUBLE\n");
-  fprintf(bovfile, "VARIABLE: F\n");
-  fprintf(bovfile, "BRICK_ORIGIN: %+5.1f %+5.1f %+5.1f\n",
-                      grid.x(0),                 grid.y(0),                 grid.z(0));
-  fprintf(bovfile, "BRICK_SIZE:   %+5.1f %+5.1f %+5.1f\n",
-      grid.x(NX*px-1)-grid.x(0), grid.y(NY*py-1)-grid.y(0), grid.z(NZ*pz-1)-grid.z(0));
-  fclose(bovfile);
-  }
+  if(globalcomm.rank()==0)
+      WriteBOVforScalarinSingleFile("../data/EllipsoidF.bov", NX, NY, NZ, "EllipsoidF.dat", "F");
 
   Yarn::VectorFieldType V("V", NP, 3);
   Kokkos::parallel_for(NP, KOKKOS_LAMBDA (const size_t& n) {
@@ -86,24 +75,17 @@ int main(int argc, char *argv[]){
 
   if(globalcomm.rank()==0){
     std::cout << "Initialized MPI with " << globalcomm.size() << " ranks\n";
-    std::cout << "Partitioned to cartesian topology  (" << px << "," << py << "," << pz << ")\n"; 
+    std::cout << "Partitioned to cartesian topology  (" << px << "," << py << "," << pz << ")\n";
     std::cout << "Per MPI problem size ("               << NX << "," << NY << "," << NZ << ")\n";
   };
 
   Yarn::ScalarFieldType F("F", NP);
-
   CollectiveReadScalarfromSingleFile("../data/EllipsoidF.dat", NX, NY, NZ, F);
   CollectiveWriteScalartoSingleFile ("../data/EllipsoidG.dat", NX, NY, NZ, F);
-
-  FILE * bovfile = fopen("../data/EllipsoidG.bov", "w");
-  fprintf(bovfile, "DATA_FILE: EllipsoidG.dat\n"); 
-  fprintf(bovfile, "DATA_SIZE: %4d %4d %4d\n", NX*px, NY*py, NZ*pz);
-  fprintf(bovfile, "DATA_FORMAT: DOUBLE\n");
-  fprintf(bovfile, "VARIABLE: G\n");
-  fprintf(bovfile, "BRICK_ORIGIN: %+5.1f %+5.1f %+5.1f\n", grid.x(0    ),  grid.y(0    ),  grid.z(0    ));
-  fprintf(bovfile, "BRICK_SIZE:   %+5.1f %+5.1f %+5.1f\n", grid.x(NX*px),  grid.y(NY*py),  grid.z(NZ*pz));
-  fclose(bovfile);
+  if(globalcomm.rank()==0)
+      WriteBOVforScalarinSingleFile ("../data/EllipsoidG.bov", NX, NY, NZ, "EllipsoidG.dat", "G");
   }
+
   Kokkos::finalize();
   return(0);
 }

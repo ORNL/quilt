@@ -8,5 +8,6 @@ void CollectiveWriteScalartoSingleFile (std::string filename, int NX, int NY, in
 void CollectiveWriteVectortoSingleFile (std::string filename, int NX, int NY, int NZ, int NV, Yarn::VectorFieldType F);
 void CollectiveReadScalarfromSingleFile(std::string filename, int NX, int NY, int NZ,         Yarn::ScalarFieldType F);
 void CollectiveReadVectorfromSingleFile(std::string filename, int NX, int NY, int NZ, int NV, Yarn::VectorFieldType F);
-
+void WriteBOVforScalarinSingleFile     (std::string filename, int NX, int NY, int NZ,
+                                        std::string datfilename, std::string varname);
 #endif
