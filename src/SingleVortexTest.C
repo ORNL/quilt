@@ -108,31 +108,13 @@ int main(int argc, char *argv[]){
   char timeext[20];
   sprintf(timeext,"%.5E", simtime);
   CollectiveWriteScalartoSingleFile("./data/SingleVortexF-"+std::string(timeext)+".dat", NX, NY, NZ, F);
-  if(globalcomm.rank()==0) {
-  FILE * bovfile = fopen(std::string("./data/SingleVortexF-"+std::string(timeext)+".bov").c_str(), "w");
-  fprintf(bovfile, "DATA_FILE: SingleVortexF-%s.dat\n",timeext);
-  fprintf(bovfile, "DATA_SIZE: %4d %4d %4d\n", NX*px, NY*py, NZ*pz);
-  fprintf(bovfile, "DATA_FORMAT: DOUBLE\n");
-  fprintf(bovfile, "VARIABLE: F\n");
-  fprintf(bovfile, "BRICK_ORIGIN: %+5.1f %+5.1f %+5.1f\n",
-                      grid.x(0),                 grid.y(0),                 grid.z(0));
-  fprintf(bovfile, "BRICK_SIZE:   %+5.1f %+5.1f %+5.1f\n",
-      grid.x(NX*px-1)-grid.x(0), grid.y(NY*py-1)-grid.y(0), grid.z(NZ*pz-1)-grid.z(0));
-  fclose(bovfile);
-  }
+  if(globalcomm.rank()==0)
+      WriteBOVforScalarinSingleFile("./data/SingleVortexF-"+std::string(timeext)+".bov", NX, NY, NZ,
+                                           "SingleVortexF-"+std::string(timeext)+".dat", "F");
   CollectiveWriteScalartoSingleFile("./data/SingleVortexD-"+std::string(timeext)+".dat", NX, NY, NZ, D);
-  if(globalcomm.rank()==0) {
-  FILE * bovfile = fopen(std::string("./data/SingleVortexD-"+std::string(timeext)+".bov").c_str(), "w");
-  fprintf(bovfile, "DATA_FILE: SingleVortexD-%s.dat\n",timeext);
-  fprintf(bovfile, "DATA_SIZE: %4d %4d %4d\n", NX*px, NY*py, NZ*pz);
-  fprintf(bovfile, "DATA_FORMAT: DOUBLE\n");
-  fprintf(bovfile, "VARIABLE: D\n");
-  fprintf(bovfile, "BRICK_ORIGIN: %+5.1f %+5.1f %+5.1f\n",
-                      grid.x(0),                 grid.y(0),                 grid.z(0));
-  fprintf(bovfile, "BRICK_SIZE:   %+5.1f %+5.1f %+5.1f\n",
-      grid.x(NX*px-1)-grid.x(0), grid.y(NY*py-1)-grid.y(0), grid.z(NZ*pz-1)-grid.z(0));
-  fclose(bovfile);
-  }
+  if(globalcomm.rank()==0)
+      WriteBOVforScalarinSingleFile("./data/SingleVortexD-"+std::string(timeext)+".bov", NX, NY, NZ,
+                                           "SingleVortexD-"+std::string(timeext)+".dat", "D");
   }
 // ---------------- End initialization -----------------------------------------
 
@@ -202,18 +184,9 @@ int main(int argc, char *argv[]){
           char timeext[20];
           sprintf(timeext,"%.5E", simtime);
           CollectiveWriteScalartoSingleFile("./data/SingleVortexD-"+std::string(timeext)+".dat", NX, NY, NZ, D);
-          if(globalcomm.rank()==0) {
-          FILE * bovfile = fopen(std::string("./data/SingleVortexD-"+std::string(timeext)+".bov").c_str(), "w");
-          fprintf(bovfile, "DATA_FILE: SingleVortexD-%s.dat\n",timeext);
-          fprintf(bovfile, "DATA_SIZE: %4d %4d %4d\n", NX*px, NY*py, NZ*pz);
-          fprintf(bovfile, "DATA_FORMAT: DOUBLE\n");
-          fprintf(bovfile, "VARIABLE: D\n");
-          fprintf(bovfile, "BRICK_ORIGIN: %+5.1f %+5.1f %+5.1f\n",
-                              grid.x(0),                 grid.y(0),                 grid.z(0));
-          fprintf(bovfile, "BRICK_SIZE:   %+5.1f %+5.1f %+5.1f\n",
-              grid.x(NX*px-1)-grid.x(0), grid.y(NY*py-1)-grid.y(0), grid.z(NZ*pz-1)-grid.z(0));
-          fclose(bovfile);
-          }
+          if(globalcomm.rank()==0)
+              WriteBOVforScalarinSingleFile("./data/SingleVortexD-"+std::string(timeext)+".bov", NX, NY, NZ,
+                                                   "SingleVortexD-"+std::string(timeext)+".dat", "D");
     };
     /* ---------------------------------------------------------------------- */
   } // End time loop

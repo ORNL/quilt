@@ -42,35 +42,15 @@ int main(int argc, char *argv[]){
   Yarn::ScalarFieldType F("F", NP);
   initTwoCylinders(NP, NX, NY, NZ, F);
   CollectiveWriteScalartoSingleFile("ikatF.dat", NX, NY, NZ, F);
-  {
-  FILE * bovfile = fopen("ikatF.bov", "w");
-  fprintf(bovfile, "DATA_FILE: ikatF.dat\n");
-  fprintf(bovfile, "DATA_SIZE: %4d %4d %4d\n", NX*px, NY*py, NZ*pz);
-  fprintf(bovfile, "DATA_FORMAT: DOUBLE\n");
-  fprintf(bovfile, "VARIABLE: F\n");
-  fprintf(bovfile, "BRICK_ORIGIN: %+5.1f %+5.1f %+5.1f\n",
-                      grid.x(0),                 grid.y(0),                 grid.z(0));
-  fprintf(bovfile, "BRICK_SIZE:   %+5.1f %+5.1f %+5.1f\n",
-      grid.x(NX*px-1)-grid.x(0), grid.y(NY*py-1)-grid.y(0), grid.z(NZ*pz-1)-grid.z(0));
-  fclose(bovfile);
-  }
+  if(globalcomm.rank()==0)
+      WriteBOVforScalarinSingleFile("ikatF.bov", NX, NY, NZ, "ikatF.dat", "F");
 
   Yarn::ScalarFieldType D("D", NP);
   Ikat<NX, NY, NZ>::compute_distance(F, 0.0, D);
 
   CollectiveWriteScalartoSingleFile("ikatD.dat", NX, NY, NZ, D);
-  {
-  FILE * bovfile = fopen("ikatD.bov", "w");
-  fprintf(bovfile, "DATA_FILE: ikatD.dat\n");
-  fprintf(bovfile, "DATA_SIZE: %4d %4d %4d\n", NX*px, NY*py, NZ*pz);
-  fprintf(bovfile, "DATA_FORMAT: DOUBLE\n");
-  fprintf(bovfile, "VARIABLE: D\n");
-  fprintf(bovfile, "BRICK_ORIGIN: %+5.1f %+5.1f %+5.1f\n",
-                      grid.x(0),                 grid.y(0),                 grid.z(0));
-  fprintf(bovfile, "BRICK_SIZE:   %+5.1f %+5.1f %+5.1f\n",
-      grid.x(NX*px-1)-grid.x(0), grid.y(NY*py-1)-grid.y(0), grid.z(NZ*pz-1)-grid.z(0));
-  fclose(bovfile);
-  }
+  if(globalcomm.rank()==0)
+      WriteBOVforScalarinSingleFile("ikatD.bov", NX, NY, NZ, "ikatD.dat", "D");
 
   Kokkos::finalize();
   return(0);

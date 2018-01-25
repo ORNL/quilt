@@ -64,32 +64,13 @@ int main(int argc, char *argv[]){
   Suede<NX,NY,NZ>::propagate(D, S);
 
   CollectiveWriteScalartoSingleFile("BurlapD.dat", NX, NY, NZ, D);
-  {
-  FILE * bovfile = fopen("BurlapD.bov", "w");
-  fprintf(bovfile, "DATA_FILE: BurlapD.dat\n");
-  fprintf(bovfile, "DATA_SIZE: %4d %4d %4d\n", NX*px, NY*py, NZ*pz);
-  fprintf(bovfile, "DATA_FORMAT: DOUBLE\n");
-  fprintf(bovfile, "VARIABLE: D\n");
-  fprintf(bovfile, "BRICK_ORIGIN: %+5.1f %+5.1f %+5.1f\n",
-                      grid.x(0),                 grid.y(0),                 grid.z(0));
-  fprintf(bovfile, "BRICK_SIZE:   %+5.1f %+5.1f %+5.1f\n",
-      grid.x(NX*px-1)-grid.x(0), grid.y(NY*py-1)-grid.y(0), grid.z(NZ*pz-1)-grid.z(0));
-  fclose(bovfile);
-  }
+  if(globalcomm.rank()==0)
+      WriteBOVforScalarinSingleFile("BurlapD.bov", NX, NY, NZ, "BurlapD.dat", "D");
 
   CollectiveWriteScalartoSingleFile("BurlapS.dat", NX, NY, NZ, S);
-  {
-  FILE * bovfile = fopen("BurlapS.bov", "w");
-  fprintf(bovfile, "DATA_FILE: BurlapS.dat\n");
-  fprintf(bovfile, "DATA_SIZE: %4d %4d %4d\n", NX*px, NY*py, NZ*pz);
-  fprintf(bovfile, "DATA_FORMAT: DOUBLE\n");
-  fprintf(bovfile, "VARIABLE: S\n");
-  fprintf(bovfile, "BRICK_ORIGIN: %+5.1f %+5.1f %+5.1f\n",
-                      grid.x(0),                 grid.y(0),                 grid.z(0));
-  fprintf(bovfile, "BRICK_SIZE:   %+5.1f %+5.1f %+5.1f\n",
-      grid.x(NX*px-1)-grid.x(0), grid.y(NY*py-1)-grid.y(0), grid.z(NZ*pz-1)-grid.z(0));
-  fclose(bovfile);
-  }
+  if(globalcomm.rank()==0)
+      WriteBOVforScalarinSingleFile("BurlapS.bov", NX, NY, NZ, "BurlapS.dat", "S");
+
   if(globalcomm.rank()==0) printf("Done.\n");
   Kokkos::finalize();
   return(0);

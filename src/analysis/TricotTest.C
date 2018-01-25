@@ -40,18 +40,8 @@ int main(int argc, char *argv[]){
   initEllipsoid(NP, NX, NY, NZ, F);
 
   CollectiveWriteScalartoSingleFile("tricotF.dat", NX, NY, NZ, F);
-  {
-  FILE * bovfile = fopen("tricotF.bov", "w");
-  fprintf(bovfile, "DATA_FILE: tricotF.dat\n");
-  fprintf(bovfile, "DATA_SIZE: %4d %4d %4d\n", NX*px, NY*py, NZ*pz);
-  fprintf(bovfile, "DATA_FORMAT: DOUBLE\n");
-  fprintf(bovfile, "VARIABLE: F\n");
-  fprintf(bovfile, "BRICK_ORIGIN: %+5.1f %+5.1f %+5.1f\n",
-                      grid.x(0),                 grid.y(0),                 grid.z(0));
-  fprintf(bovfile, "BRICK_SIZE:   %+5.1f %+5.1f %+5.1f\n",
-      grid.x(NX*px-1)-grid.x(0), grid.y(NY*py-1)-grid.y(0), grid.z(NZ*pz-1)-grid.z(0));
-  fclose(bovfile);
-  }
+  if(globalcomm.rank()==0)
+      WriteBOVforScalarinSingleFile("tricotF.bov", NX, NY, NZ, "tricotF.dat", "F");
 
   size_t NG=(NX+1)*(NY+1)*(NZ+1);
   Yarn::ScalarFieldType G("G", NG);

@@ -143,19 +143,9 @@ int main(int argc, char *argv[]){
     } // j loop
   } // k loop
 
-  CollectiveArraytoSingleFile('w', "stlD.dat", NX, NY, NZ, 1, Da);
-  {
-  FILE * bovfile = fopen("stlD.bov", "w");
-  fprintf(bovfile, "DATA_FILE: stlD.dat\n");
-  fprintf(bovfile, "DATA_SIZE: %4d %4d %4d\n", NX*px, NY*py, NZ*pz);
-  fprintf(bovfile, "DATA_FORMAT: DOUBLE\n");
-  fprintf(bovfile, "VARIABLE: D\n");
-  fprintf(bovfile, "BRICK_ORIGIN: %+12.9e %+12.9e %+12.9e\n",
-                      grid.x(0),                 grid.y(0),                 grid.z(0));
-  fprintf(bovfile, "BRICK_SIZE:   %+12.9e %+12.9e %+12.9e\n",
-      grid.x(NX*px-1)-grid.x(0), grid.y(NY*py-1)-grid.y(0), grid.z(NZ*pz-1)-grid.z(0));
-  fclose(bovfile);
-  }
+  CollectiveArraytoSingleFile ('w', "stlD.dat", NX, NY, NZ, 1, Da);
+  if(globalcomm.rank()==0)
+      WriteBOVforScalarinSingleFile("stlD.bov", NX, NY, NZ, "stlD.dat", "D");
   delete[] Da;
 }
 

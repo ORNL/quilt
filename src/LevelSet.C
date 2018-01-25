@@ -86,18 +86,9 @@ int main(int argc, char *argv[]){
   char timeext[20];
   sprintf(timeext,"%.5E", simtime);
   CollectiveWriteScalartoSingleFile("./data/D-"+std::string(timeext)+".dat", NX, NY, NZ, D);
-  if(globalcomm.rank()==0) {
-  FILE * bovfile = fopen(std::string("./data/D-"+std::string(timeext)+".bov").c_str(), "w");
-  fprintf(bovfile, "DATA_FILE: D-%s.dat\n",timeext);
-  fprintf(bovfile, "DATA_SIZE: %4d %4d %4d\n", NX*px, NY*py, NZ*pz);
-  fprintf(bovfile, "DATA_FORMAT: DOUBLE\n");
-  fprintf(bovfile, "VARIABLE: D\n");
-  fprintf(bovfile, "BRICK_ORIGIN: %+5.1f %+5.1f %+5.1f\n",
-                      grid.x(0),                 grid.y(0),                 grid.z(0));
-  fprintf(bovfile, "BRICK_SIZE:   %+5.1f %+5.1f %+5.1f\n",
-      grid.x(NX*px-1)-grid.x(0), grid.y(NY*py-1)-grid.y(0), grid.z(NZ*pz-1)-grid.z(0));
-  fclose(bovfile);
-  }
+  if(globalcomm.rank()==0)
+      WriteBOVforScalarinSingleFile("./data/D-"+std::string(timeext)+".bov", NX, NY, NZ,
+                                           "D-"+std::string(timeext)+".dat", "D");
   }
 
   /* ---------------------------------------------------------------------- */
@@ -150,18 +141,9 @@ int main(int argc, char *argv[]){
       sprintf(timeext,"%.5E", simtime);
       last_checkpoint_simtime=simtime;
       CollectiveWriteScalartoSingleFile("./data/D-"+std::string(timeext)+".dat", NX, NY, NZ, D);
-      if(globalcomm.rank()==0) {
-      FILE * bovfile = fopen(std::string("./data/D-"+std::string(timeext)+".bov").c_str(), "w");
-      fprintf(bovfile, "DATA_FILE: D-%s.dat\n",timeext);
-      fprintf(bovfile, "DATA_SIZE: %4d %4d %4d\n", NX*px, NY*py, NZ*pz);
-      fprintf(bovfile, "DATA_FORMAT: DOUBLE\n");
-      fprintf(bovfile, "VARIABLE: D\n");
-      fprintf(bovfile, "BRICK_ORIGIN: %+5.1f %+5.1f %+5.1f\n",
-                          grid.x(0),                 grid.y(0),                 grid.z(0));
-      fprintf(bovfile, "BRICK_SIZE:   %+5.1f %+5.1f %+5.1f\n",
-          grid.x(NX*px-1)-grid.x(0), grid.y(NY*py-1)-grid.y(0), grid.z(NZ*pz-1)-grid.z(0));
-      fclose(bovfile);
-      }
+      if(globalcomm.rank()==0)
+          WriteBOVforScalarinSingleFile("./data/D-"+std::string(timeext)+".bov", NX, NY, NZ,
+                                               "D-"+std::string(timeext)+".dat", "D");
     };
     /* ---------------------------------------------------------------------- */
   } // End time loop
