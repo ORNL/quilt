@@ -22,6 +22,8 @@ class Ondine {
       double dely=param.getfloat("dely");
       double delz=param.getfloat("delz");
       double scale[3]={1.0/delx, 1.0/dely, 1.0/delz};
+      Kokkos::View<bool *> BB("BB", NI);
+      Ikat<NX,NY,NZ>::mark_bounding_nodes(D, 0.0, BB);
       ScalarFieldType DG("DG",NG);
       ScalarFieldType PG("PG",NG);
       Gossamer<double,NX,NY,NZ,1,1,1,1,1,1>::fill_ghost(D,DG);
@@ -34,7 +36,7 @@ class Ondine {
         for(int m=0; m<3; m++) mag+=N(n,m)*N(n,m);
         for(int m=0; m<3; m++) N(n,m)/=sqrt(mag);
       } );
-      Kokkos::parallel_for(NI, KOKKOS_LAMBDA(const size_t& n) { if (D(n)<0.0) {
+      Kokkos::parallel_for(NI, KOKKOS_LAMBDA(const size_t& n) { if (BB(n) && D(n)<0.0) {
           int i,j,k;
           TUP::tie(i,j,k) = Inego<NX,NY,NZ>(n);
           size_t ng = Inego<NX+2,NY+2,NZ+2,-1,-1,-1>(i,j,k);
@@ -48,8 +50,9 @@ class Ondine {
               double dy = N(n,1)*(DG(nn)-DG(ng)) - jn*dely ;
               double dz = N(n,2)*(DG(nn)-DG(ng)) - kn*delz ;
               double d  = sqrt( dx*dx + dy*dy + dz*dz );
-              temp_n+= ( 1/(d+1e-12*delx) )* ( PG(nn)-value*std::fabs(DG(nn)) ) ;
-              temp_d+= ( 1/(d+1e-12*delx) )                                     ;
+              double wt = std::fabs(DG(nn))/(d+1e-12*delx);
+              temp_n+= wt * ( PG(nn)-value*std::fabs(DG(nn)) ) ;
+              temp_d+= wt;
               P(n) = temp_n/temp_d - value*std::fabs(D(n))  ;
             }
           }
