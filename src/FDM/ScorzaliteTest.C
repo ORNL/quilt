@@ -2,13 +2,14 @@
 #include "FDM/Yarn.h"
 #include "FDM/Greige.h"
 #include "FDM/Ikat.h"
-#include "init/OneCylinder.h"
+#include "init/Sphere.h"
 #include "IBM/Draugr.h"
+#include "IBM/Ondine.h"
 #include "FDM/Scorzalite.h"
 #include "IO/CollectiveSingleFile.h"
 
 const int NX=24, NY=24, NZ=24;
-const int px=1 , py=1 , pz=1 ;
+const int px=2 , py=2 , pz=2 ;
 
 RunParams param;
 boost::mpi::communicator globalcomm;
@@ -18,6 +19,7 @@ Greige grid;
 int main(int argc, char *argv[]){
   boost::mpi::environment env(argc, argv);
   Kokkos::initialize();
+  if(globalcomm.rank()==0) Kokkos::DefaultExecutionSpace::print_configuration(std::cout);
 
   param.set("px", std::to_string(px));
   param.set("py", std::to_string(py));
@@ -36,14 +38,25 @@ int main(int argc, char *argv[]){
     std::cout << "Per MPI problem size ("               << NX << "," << NY << "," << NZ << ")\n";
   };
 
+  double ri=0.4*0.5*(NX*px-1); // This should match the initialization
+  double ro=0.6*0.5*(NX*px-1);
   Yarn::ScalarFieldType Di("Di", NP);
   Yarn::ScalarFieldType Do("Do", NP);
-  initOneCylinder(NP, NX, NY, NZ, Di);
+  initSphere(NP, NX, NY, NZ, Di);
   Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) {
-    Do(n)=-Di(n)+0.2*0.5*(NX*px-1);
+    Di(n)=Di(n)+0.4*0.5*(NX*px-1);//Sphere has 0.4xl instead of 0.4*0.5*xl;
+    Do(n)=-Di(n)+ro-ri;
   } );
   Kokkos::View<bool *> BB("BB", NP);
   Ikat<NX,NY,NZ>::mark_bounding_nodes(Do, 0.0, BB);
+
+  double Pi=2.0; double Go=0.1;
+  auto func_cylinder = KOKKOS_LAMBDA (double r){
+    return Pi-Go*ro*log(r/ri);
+  };
+  auto func = KOKKOS_LAMBDA (double r){ //radius of sphere
+    return Pi-Go*ro*ro*(1.0/ri-1.0/r);
+  };
 
   Yarn::ScalarFieldType P    ("P", NP);
   Yarn::ScalarFieldType Pold ("P", NP);
@@ -53,22 +66,18 @@ int main(int argc, char *argv[]){
       P(n)=0.0;
   } );
 
-  auto func = KOKKOS_LAMBDA (double Di){
-    double r=Di+0.4*0.5*(NX*px-1);
-    return (2.0-1.0)*log(r/(0.4*0.5*(NX*px-1)))/log(0.4/0.6) + 2.0;
-  };
-  Draugr<NX,NY,NZ>::apply_ibc(P,Di,2.0);
-  Draugr<NX,NY,NZ>::apply_ibc(P,Do,1.0);
+  Draugr<NX,NY,NZ>::apply_ibc(P,Di,Pi);
+  Ondine<NX,NY,NZ>::apply_ibc(P,Do,Go);
 
   int niter=0, nupdt=0;
-  double dtol=1e-8;
-  int maxiter=500;
+  double dtol=1e-5;
+  int maxiter=100;
   do {
     niter++;
     Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) { Pold(n) = P(n); } );
     Scorzalite<NX,NY,NZ>::advance(P);
-    Draugr<NX,NY,NZ>::apply_ibc(P,Di,2.0);
-    Draugr<NX,NY,NZ>::apply_ibc(P,Do,1.0);
+    Draugr<NX,NY,NZ>::apply_ibc(P,Di,Pi);
+    Ondine<NX,NY,NZ>::apply_ibc(P,Do,Go);
 
     Kokkos::parallel_reduce(NP, KOKKOS_LAMBDA (const size_t& n, int& update) {
         if(std::fabs(P(n)-Pold(n)) > dtol) update++;
@@ -77,7 +86,7 @@ int main(int argc, char *argv[]){
 
     double err=0.0, cnt=0.0;
     Kokkos::parallel_reduce(NP, KOKKOS_LAMBDA(const size_t& n, double& lsum) {
-      double diff=P(n)-func(Di(n));
+      double diff=P(n)-func(ri+Di(n));
       if(Do(n)>0.0 && BB(n)) lsum+=diff*diff;
     }, err);
     Kokkos::parallel_reduce(NP, KOKKOS_LAMBDA(const size_t& n, double& lsum) {
@@ -91,6 +100,7 @@ int main(int argc, char *argv[]){
   } while(nupdt>0 && niter<maxiter);
 
   if(globalcomm.rank()==0) printf("Scorzalite test took %4d iterations\n", niter);
+  if(globalcomm.rank()==0) printf("Temperature on ro surface is %12.7e\n", func(ro));
 
   CollectiveWriteScalartoSingleFile("ScorzaliteP.dat", NX, NY, NZ, Pold);
   if(globalcomm.rank()==0)

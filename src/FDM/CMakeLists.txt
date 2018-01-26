@@ -27,4 +27,4 @@ add_test(LegranditeTest LegranditeTest)
 
 add_executable(ScorzaliteTest ScorzaliteTest.C)
 target_link_libraries(ScorzaliteTest Init CollectiveSingleFile ${LIBRARIESLIST})
-add_test(ScorzaliteTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 1 ${MPIEXEC_PREFLAGS} ScorzaliteTest)
+add_test(ScorzaliteTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 8 ${MPIEXEC_PREFLAGS} ScorzaliteTest)
