@@ -50,13 +50,18 @@ int main(int argc, char *argv[]){
   Kokkos::View<bool *> BB("BB", NP);
   Ikat<NX,NY,NZ>::mark_bounding_nodes(Do, 0.0, BB);
 
-  double Pi=2.0; double Go=0.1;
+  double Pi=2.0, Po=1.0, Go=0.1;
   auto func_cylinder = KOKKOS_LAMBDA (double r){
     return Pi-Go*ro*log(r/ri);
   };
   auto func = KOKKOS_LAMBDA (double r){ //radius of sphere
     return Pi-Go*ro*ro*(1.0/ri-1.0/r);
   };
+  //auto func = KOKKOS_LAMBDA (double r){ //radial distance from center
+  //  double c1=-(Pi-Po)/(1.0/ri-1.0/ro);
+  //  double c2= Pi+c1/ri;
+  //  return -c1/r+c2;
+  //};
 
   Yarn::ScalarFieldType P    ("P", NP);
   Yarn::ScalarFieldType Pold ("P", NP);
@@ -71,7 +76,7 @@ int main(int argc, char *argv[]){
 
   int niter=0, nupdt=0;
   double dtol=1e-5;
-  int maxiter=100;
+  int maxiter=1000;
   do {
     niter++;
     Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) { Pold(n) = P(n); } );
@@ -80,7 +85,7 @@ int main(int argc, char *argv[]){
     Ondine<NX,NY,NZ>::apply_ibc(P,Do,Go);
 
     Kokkos::parallel_reduce(NP, KOKKOS_LAMBDA (const size_t& n, int& update) {
-        if(std::fabs(P(n)-Pold(n)) > dtol) update++;
+        if(Do(n)>0.0 && Di(n)>0.0 && (std::fabs(P(n)-Pold(n)) > dtol) ) update++;
     }, nupdt);
     nupdt=boost::mpi::all_reduce(globalcomm, nupdt, std::plus<double>());
 
@@ -102,7 +107,7 @@ int main(int argc, char *argv[]){
   if(globalcomm.rank()==0) printf("Scorzalite test took %4d iterations\n", niter);
   if(globalcomm.rank()==0) printf("Temperature on ro surface is %12.7e\n", func(ro));
 
-  CollectiveWriteScalartoSingleFile("ScorzaliteP.dat", NX, NY, NZ, Pold);
+  CollectiveWriteScalartoSingleFile("ScorzaliteP.dat", NX, NY, NZ, P);
   if(globalcomm.rank()==0)
       WriteBOVforScalarinSingleFile("ScorzaliteP.bov", NX, NY, NZ, "ScorzaliteP.dat", "P");
 
