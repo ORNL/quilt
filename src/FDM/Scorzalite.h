@@ -42,12 +42,16 @@ class Scorzalite {
       Kokkos::parallel_for(NI, KOKKOS_LAMBDA(const size_t& n) {
         const double w = 1.0;
         double f=0.0; //set source term if non-zero
-        double rhs=-f, ap=0.0;
-        for(int p=0; p<3; p++) {
-          double ddP=( dPP(n,p)-dPM(n,p) )*scale[p];
-          rhs += ddP+P(n)*2.0*scale[p]*scale[p];
-          ap  +=          2.0*scale[p]*scale[p];
-        }
+        double rhs, ap;
+        rhs = -f + (dPP(n,0)-dPM(n,0) )*(1.0/delx)
+                 + (dPP(n,1)-dPM(n,1) )*(1.0/dely)
+                 + (dPP(n,2)-dPM(n,2) )*(1.0/delz)
+                 + P(n)*2.0*  ( 1.0/delx*1.0/delx
+                              + 1.0/dely*1.0/dely
+                              + 1.0/delz*1.0/delz );
+        ap =            2.0*  ( 1.0/delx*1.0/delx
+                              + 1.0/dely*1.0/dely
+                              + 1.0/delz*1.0/delz );
         P(n)= P(n)*(1-w) + w*(rhs/ap);
       } ) ;
     }
