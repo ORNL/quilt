@@ -18,6 +18,13 @@ class Ondine {
   public:
     /* ---------------------------------------------------------------------- */
     static void apply_ibc (ScalarFieldType P, ScalarFieldType D, double value=0.0) {
+      ScalarFieldType dfdn("dfdn", NI);
+      Kokkos::parallel_for(NI, KOKKOS_LAMBDA(const size_t& n) { dfdn(n)=value;});
+      apply_ibc (P, D, dfdn);
+    }
+
+    /* ---------------------------------------------------------------------- */
+    static void apply_ibc (ScalarFieldType P, ScalarFieldType D, ScalarFieldType dfdn, bool Psurf=false) {
       double delx=param.getfloat("delx");
       double dely=param.getfloat("dely");
       double delz=param.getfloat("delz");
@@ -51,9 +58,13 @@ class Ondine {
               double dz = N(n,2)*(DG(nn)-DG(ng)) - kn*delz ;
               double d  = sqrt( dx*dx + dy*dy + dz*dz );
               double wt = std::fabs(DG(nn))/(d+1e-12*delx);
-              temp_n+= wt * ( PG(nn)-value*std::fabs(DG(nn)) ) ;
+              temp_n+= wt * ( PG(nn)-dfdn(n)*std::fabs(DG(nn)) ) ;
               temp_d+= wt;
-              P(n) = temp_n/temp_d - value*std::fabs(D(n))  ;
+              if(Psurf) {
+                P(n) = temp_n/temp_d;
+              } else {
+                P(n) = temp_n/temp_d - dfdn(n)*std::fabs(D(n))  ;
+              };
             }
           }
           }

@@ -50,29 +50,32 @@ int main(int argc, char *argv[]){
   Kokkos::View<bool *> BB("BB", NP);
   Ikat<NX,NY,NZ>::mark_bounding_nodes(Do, 0.0, BB);
 
-  double Pi=2.0, Po=1.0, Go=0.1;
+  double Pi=2.0, Go=0.1;
   auto func_cylinder = KOKKOS_LAMBDA (double r){
     return Pi-Go*ro*log(r/ri);
   };
   auto func = KOKKOS_LAMBDA (double r){ //radius of sphere
     return Pi-Go*ro*ro*(1.0/ri-1.0/r);
   };
-  //auto func = KOKKOS_LAMBDA (double r){ //radial distance from center
-  //  double c1=-(Pi-Po)/(1.0/ri-1.0/ro);
-  //  double c2= Pi+c1/ri;
-  //  return -c1/r+c2;
-  //};
+  //Flux is given by dF/dn=Ko*To^1.5
+  double Ko=Go/std::pow(func(ro),1.5);
 
   Yarn::ScalarFieldType P    ("P", NP);
   Yarn::ScalarFieldType Pold ("P", NP);
+  Yarn::ScalarFieldType dfdn ("f", NP);
   Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) {
       int      i, j, k;
       TUP::tie(i, j, k) =  Inego<NX, NY, NZ>(n);
       P(n)=0.0;
+      dfdn(n)=0.0;
   } );
 
   Draugr<NX,NY,NZ>::apply_ibc(P,Di,Pi);
-  Ondine<NX,NY,NZ>::apply_ibc(P,Do,Go);
+  Ondine<NX,NY,NZ>::apply_ibc(P,Do,dfdn,true);
+  Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) {
+      if(Do(n)<0.0 && BB(n)) dfdn(n)=Ko*std::pow(P(n),1.5);
+  } );
+  Ondine<NX,NY,NZ>::apply_ibc(P,Do,dfdn,false);
 
   int niter=0, nupdt=0;
   double dtol=1e-5;
@@ -82,7 +85,11 @@ int main(int argc, char *argv[]){
     Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) { Pold(n) = P(n); } );
     Scorzalite<NX,NY,NZ>::advance(P);
     Draugr<NX,NY,NZ>::apply_ibc(P,Di,Pi);
-    Ondine<NX,NY,NZ>::apply_ibc(P,Do,Go);
+    Ondine<NX,NY,NZ>::apply_ibc(P,Do,dfdn,true);
+    Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) {
+        if(Do(n)<0.0 && BB(n)) dfdn(n)=Ko*std::pow(P(n),1.5);
+    } );
+    Ondine<NX,NY,NZ>::apply_ibc(P,Do,dfdn,false);
 
     Kokkos::parallel_reduce(NP, KOKKOS_LAMBDA (const size_t& n, int& update) {
         if(Do(n)>0.0 && Di(n)>0.0 && (std::fabs(P(n)-Pold(n)) > dtol) ) update++;
