@@ -64,7 +64,7 @@ int main(int argc, char *argv[]){
 
   if(globalcomm.rank()==0) printf("L2 err is %12.7e\n", err);
   Kokkos::finalize();
-  if(err>1e-14) return(1);
+  if(err>1e-10) return(1);
   return(0);
 }
 
