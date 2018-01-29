@@ -79,7 +79,7 @@ int main(int argc, char *argv[]){
 
   int niter=0, nupdt=0;
   double dtol=1e-5;
-  int maxiter=1000;
+  int maxiter=50; //make it 500 for a full test
   do {
     niter++;
     Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) { Pold(n) = P(n); } );
