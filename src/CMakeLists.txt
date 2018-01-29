@@ -92,3 +92,6 @@ add_test(SingleVortexCITest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 4 ${MPIEXEC_PREFL
 
 add_executable(Grow Grow.C)
 target_link_libraries(Grow CollectiveSingleFile Limestone ${LIBRARIESLIST})
+
+add_executable(Diffuse Diffuse.C)
+target_link_libraries(Diffuse CollectiveSingleFile Limestone ${LIBRARIESLIST})
