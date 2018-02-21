@@ -6,6 +6,7 @@
 
 const int NX=115, NY= 84, NZ= 93; // Per MPI rank problem size
 const size_t NP=NX*NY*NZ;
+const size_t NL=2*NP;
 const int NH=1;
 const float mx=1.4, my=0.8, mz=1.1; //No. of full waves across NX, NY, NZ
 
@@ -16,9 +17,9 @@ class DustTest {
     Yarn::VectorFieldType loc; 
 
     DustTest() {
-      loc   = Kokkos::View<double [NP][3] > ("loc"  );
+      loc   = Kokkos::View<double [NL][3] > ("loc"  );
       GeneratorPool pool(23791);
-      Kokkos::parallel_for(NP, init_position(pool, loc));
+      Kokkos::parallel_for(NL, init_position(pool, loc));
     };
     /* ---------------------------------------------------------------------- */
     struct init_position {
@@ -58,10 +59,10 @@ int main(int argc, char *argv[]){
   } );
 
   DustTest tracers;
-  Yarn::ScalarFieldType P("P", NP);
-  Yarn::ScalarFieldType Q("Q", NP);
+  Yarn::ScalarFieldType P("P", NL);
+  Yarn::ScalarFieldType Q("Q", NL);
 
-  Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) {
+  Kokkos::parallel_for(NL, KOKKOS_LAMBDA(const size_t& n) {
       double kx=2.0*pi*mx/NX;
       double ky=2.0*pi*my/NY;
       double kz=2.0*pi*mz/NZ;
@@ -70,11 +71,11 @@ int main(int argc, char *argv[]){
            * cos(tracers.loc(n,2)*kz);
   } );
 
-  Legrandite<NX, NY, NZ, NH>::interpolate(F, tracers.loc, P);
+  Legrandite<NX, NY, NZ, NH>::interpolate(NL, F, tracers.loc, P);
 
   double err;
-  Kokkos::parallel_reduce(NP, KOKKOS_LAMBDA(const size_t& n, double& lsum) { lsum+=(P(n)-Q(n))*(P(n)-Q(n)); }, err);
-  err=sqrt(err/double(NP));
+  Kokkos::parallel_reduce(NL, KOKKOS_LAMBDA(const size_t& n, double& lsum) { lsum+=(P(n)-Q(n))*(P(n)-Q(n)); }, err);
+  err=sqrt(err/double(NL));
   printf("NH NY NX NZ are %1d %4d %4d %4d\n", NH, NX, NY, NZ);
   printf("L2 norm error is %12.5e\n", err);
 

@@ -7,12 +7,6 @@ template<int NX, int NY, int NZ, int NH=0>//2nd order
 class Legrandite {
   public:
     /* ---------------------------------------------------------------------- */
-    static void interpolate(Yarn::ScalarFieldType F, Yarn::VectorFieldType loc, Yarn::ScalarFieldType P){
-      static const size_t NP=NX*NY*NZ;
-      interpolate(NP, F, loc, P);
-    }
-
-    /* ---------------------------------------------------------------------- */
     static void interpolate(int NL, Yarn::ScalarFieldType F, Yarn::VectorFieldType loc, Yarn::ScalarFieldType P){
       /* ---------------------------------------------------------------------- */
       assert(  F.dimension_0()==(NX+1+2*NH)*(NY+1+2*NH)*(NZ+1+2*NH));
@@ -36,11 +30,12 @@ class Legrandite {
       } );
     }
     /* ---------------------------------------------------------------------- */
-    static void interpolate(int NV, Yarn::VectorFieldType F, Yarn::VectorFieldType loc, Yarn::VectorFieldType P){
+    static void interpolate(int NL, int NV, Yarn::VectorFieldType F, Yarn::VectorFieldType loc, Yarn::VectorFieldType P){
       /* ---------------------------------------------------------------------- */
-      static const size_t NP=NX*NY*NZ;
       assert(F.dimension_0()==(NX+1+2*NH)*(NY+1+2*NH)*(NZ+1+2*NH));
-      Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) {
+      assert(loc.dimension_0()==NL);
+      assert(  P.dimension_0()==NL);
+      Kokkos::parallel_for(NL, KOKKOS_LAMBDA(const size_t& n) {
           int ix=floor(loc(n,0));
           int jy=floor(loc(n,1));
           int kz=floor(loc(n,2));
