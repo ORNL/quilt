@@ -81,7 +81,7 @@ int main(int argc, char *argv[]){
   }
   ScalarFieldType P("P", NP);
   Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) {
-    P(n)=0.0;
+    P(n)=1.0;
   } );
   /* ---------------------------------------------------------------------- */
 
@@ -93,7 +93,7 @@ int main(int argc, char *argv[]){
 
   auto finish_clock=Time::now();
   fsec fs=finish_clock-start_clock;
-  if(globalcomm.rank()==0) printf("Time taken per %6.3f (secs) \n", fs.count());
+  if(globalcomm.rank()==0) printf("Time taken %6.3f (secs) \n", fs.count());
 
   CollectiveWriteScalartoSingleFile("./data/P.dat", NX, NY, NZ, P);
   if(globalcomm.rank()==0)
