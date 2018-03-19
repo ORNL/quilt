@@ -8,12 +8,13 @@
 #include "Utils.h"
 #include "FDM/Ikat.h"
 #include "IO/CollectiveSingleFile.h"
-#include "Gypsum.h"
+#include "Hackmanite.h"
+#include "Duftite.h"
 
 typedef Yarn::ScalarFieldType ScalarFieldType;
 typedef Yarn::VectorFieldType VectorFieldType;
 
-const int NX=16, NY=16, NZ=16;
+const int NX=32, NY=32, NZ=32;
 size_t NP=NX*NY*NZ;
 
 Corduroy cartcomm;
@@ -86,6 +87,14 @@ int main(int argc, char *argv[]){
                                            "D-"+std::string(timeext)+".dat", "D");
   }
 
+  ScalarFieldType C   ("C", NP);
+  ScalarFieldType dCdn("d", NP);
+  Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) {
+       C(n)=0.0;
+    dCdn(n)=0.0;
+  } );
+  Duftite<NX,NY,NZ>::solve(D, C, dCdn);
+
   /* ---------------------------------------------------------------------- */
   typedef std::chrono::high_resolution_clock Time;
   typedef std::chrono::duration<float> fsec;
@@ -111,27 +120,32 @@ int main(int argc, char *argv[]){
     Kokkos::parallel_for(NP, KOKKOS_LAMBDA (const size_t& n) {
       DP(n) = D(n);
     } );
-    Gypsum<NX,NY,NZ>::calcRHS(DP, K1);
+    Duftite<NX,NY,NZ>::solve(DP, C, dCdn);
+    Hackmanite<NX,NY,NZ>::calcRHS(DP, C, K1);
 
     Kokkos::parallel_for(NP, KOKKOS_LAMBDA (const size_t& n) {
       DP(n) = D(n)-0.5*dt*K1(n);
     } );
-    Gypsum<NX,NY,NZ>::calcRHS(DP, K2);
+    Duftite<NX,NY,NZ>::solve(DP, C, dCdn);
+    Hackmanite<NX,NY,NZ>::calcRHS(DP, C, K2);
 
     Kokkos::parallel_for(NP, KOKKOS_LAMBDA (const size_t& n) {
       DP(n) = D(n)-0.5*dt*K2(n);
     } );
-    Gypsum<NX,NY,NZ>::calcRHS(DP, K3);
+    Duftite<NX,NY,NZ>::solve(DP, C, dCdn);
+    Hackmanite<NX,NY,NZ>::calcRHS(DP, C, K3);
 
     Kokkos::parallel_for(NP, KOKKOS_LAMBDA (const size_t& n) {
       DP(n) = D(n)-1.0*dt*K3(n);
     } );
-    Gypsum<NX,NY,NZ>::calcRHS(DP, K4);
+    Duftite<NX,NY,NZ>::solve(DP, C, dCdn);
+    Hackmanite<NX,NY,NZ>::calcRHS(DP, C, K4);
 
     Kokkos::parallel_for(NP, KOKKOS_LAMBDA (const size_t& n) {
       DP(n) = D(n)-dt*(K1(n)+2.0*K2(n)+2.0*K3(n)+K4(n))/6.0;
     } );
     Ikat<NX, NY, NZ>::compute_distance(DP, 0.0, D);
+    Duftite<NX,NY,NZ>::solve(D, C, dCdn);
     }
     // ----------------------------- End RK loop ---------------------------------------
     simtime+=timestepsize;
@@ -148,6 +162,9 @@ int main(int argc, char *argv[]){
           WriteBOVforScalarinSingleFile("./data/D-"+std::string(timeext)+".bov", NX, NY, NZ,
                                                "D-"+std::string(timeext)+".dat", "D");
     };
+    /* ---------------------------------------------------------------------- */
+    if(globalcomm.rank()==0) std::cout << Utils::now();
+    if(globalcomm.rank()==0) printf("%8d % 9e\n", timestepcount, simtime);
     /* ---------------------------------------------------------------------- */
   } // End time loop
   auto finish_clock=Time::now();
