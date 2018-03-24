@@ -4,6 +4,7 @@
 #include "FDM/Corduroy.h"
 #include "FDM/Greige.h"
 #include "RunParams.h"
+#include "Utils.h"
 #include "IO/CollectiveSingleFile.h"
 
 Corduroy cartcomm;
@@ -49,9 +50,11 @@ int main(int argc, char *argv[]){
     }
   }
 
-  if(globalcomm.rank()==0)
-      printf("STL geometry bounds are [xyz][min,max]= %12.9e %12.9e %12.9e %12.9e %12.9e %12.9e\n",
-                            xmin, xmax, ymin, ymax, zmin, zmax);
+  if(globalcomm.rank()==0) {
+    printf("STL file       bounds are [xmin, xmax]= % 12.9e % 12.9e\n", xmin, xmax);
+    printf("STL file       bounds are [ymin, ymax]= % 12.9e % 12.9e\n", ymin, ymax);
+    printf("STL file       bounds are [zmin, zmax]= % 12.9e % 12.9e\n", zmin, zmax);
+  }
 
   param=RunParams(globalcomm, inputfile);
   if(globalcomm.rank()==0) param.print();
@@ -61,9 +64,11 @@ int main(int argc, char *argv[]){
   if(param.present("zmin")) zmin=param.getfloat("zmin");
   if(param.present("zmax")) zmax=param.getfloat("zmax");
 
-  if(globalcomm.rank()==0)
-      printf("STL geometry bounds are [xyz][min,max]= %12.9e %12.9e %12.9e %12.9e %12.9e %12.9e\n",
-                            xmin, xmax, ymin, ymax, zmin, zmax);
+  if(globalcomm.rank()==0) {
+    printf("input file     bounds are [xmin, xmax]= % 12.9e % 12.9e\n", xmin, xmax);
+    printf("input file     bounds are [ymin, ymax]= % 12.9e % 12.9e\n", ymin, ymax);
+    printf("input file     bounds are [zmin, zmax]= % 12.9e % 12.9e\n", zmin, zmax);
+  }
 
   int NX=param.getint("NX");
   int NY=param.getint("NY");
@@ -77,6 +82,9 @@ int main(int argc, char *argv[]){
   double delz=(zmax-zmin)/double(NZ*pz);
   double delx=dely;
   grid=Greige(0.5*(xmin+xmax)-0.5*(NX*px-1)*delx, ymin, zmin, delx, dely, delz);
+  const double atol=1.e-3;
+  const double dtol=1.e-3;
+  const double dinf=10.0*delx;
   double x0=grid.x(cartcomm.x.rank()*NX+0   )-dinf;
   double y0=grid.y(cartcomm.y.rank()*NY+0   )-dinf;
   double z0=grid.z(cartcomm.z.rank()*NZ+0   )-dinf;
@@ -85,16 +93,12 @@ int main(int argc, char *argv[]){
   double zL=grid.z(cartcomm.z.rank()*NZ+NZ-1)+dinf;
 
   if(globalcomm.rank()==0) {
-      printf("Brick expanded geometry bounds are [xmin,xmax]= %12.9e %12.9e\n", grid.x(0), grid.x(NX*px-1));
-      printf("Mesh resolutions: del[xyz] = %12.9e %12.9e %12.9e\n", delx, dely, delz);
+    printf("Brick expanded bounds are [xmin, xmax]= % 12.9e % 12.9e\n", grid.x(0), grid.x(NX*px-1));
+    printf("Mesh resolutions: del[xyz] = %12.9e %12.9e %12.9e\n", delx, dely, delz);
   }
 
   double *Da=new double[NX*NY*NZ];
   Pique<double> Dq(Da, NX, NY, NZ);
-
-  const double atol=1.e-3;
-  const double dtol=1.e-3;
-  const double dinf=10.0*delx;
 
   //Remove triangles that are too far from this domain
   auto removeTriangles = [&] (const tri3 oneT) -> bool {
@@ -109,7 +113,7 @@ int main(int argc, char *argv[]){
   size_t tmin=boost::mpi::all_reduce(globalcomm, triangles.size(), boost::mpi::minimum<size_t>());
   size_t tmax=boost::mpi::all_reduce(globalcomm, triangles.size(), boost::mpi::maximum<size_t>());
   if(globalcomm.rank()==0) printf("After pruning, triangles min max count: %zu %zu\n", tmin, tmax);
-
+  if(globalcomm.rank()==0) printf("%s percent complete: % 3.2f %%\n", Utils::now().c_str(), 100.0*(0.0)/NZ);
   for(int k=0; k<NZ; k++){
     for(int j=0; j<NY; j++){
       for(int i=0; i<NX; i++){
@@ -164,6 +168,8 @@ int main(int argc, char *argv[]){
         } // triangles loop
       } // i loop
     } // j loop
+    globalcomm.barrier();
+    if(globalcomm.rank()==0) printf("%s percent complete: % 3.2f %%\n", Utils::now().c_str(), 100.0*(k+1)/NZ);
   } // k loop
 
   CollectiveArraytoSingleFile ('w', "stlD.dat", NX, NY, NZ, 1, Da);
