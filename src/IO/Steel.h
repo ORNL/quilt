@@ -11,7 +11,7 @@
 #define EIGEN_DENSEBASE_PLUGIN "IO/EigenDenseBaseAddons.h"
 #include <Eigen/Dense>
 
-typedef Eigen::Vector3d vec3d;
+typedef Eigen::Vector3f vec3d;
 
 struct tri3{
     vec3d normal;

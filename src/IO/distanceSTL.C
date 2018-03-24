@@ -77,6 +77,13 @@ int main(int argc, char *argv[]){
   double delz=(zmax-zmin)/double(NZ*pz);
   double delx=dely;
   grid=Greige(0.5*(xmin+xmax)-0.5*(NX*px-1)*delx, ymin, zmin, delx, dely, delz);
+  double x0=grid.x(cartcomm.x.rank()*NX+0   )-dinf;
+  double y0=grid.y(cartcomm.y.rank()*NY+0   )-dinf;
+  double z0=grid.z(cartcomm.z.rank()*NZ+0   )-dinf;
+  double xL=grid.x(cartcomm.x.rank()*NX+NX-1)+dinf;
+  double yL=grid.y(cartcomm.y.rank()*NY+NY-1)+dinf;
+  double zL=grid.z(cartcomm.z.rank()*NZ+NZ-1)+dinf;
+
   if(globalcomm.rank()==0) {
       printf("Brick expanded geometry bounds are [xmin,xmax]= %12.9e %12.9e\n", grid.x(0), grid.x(NX*px-1));
       printf("Mesh resolutions: del[xyz] = %12.9e %12.9e %12.9e\n", delx, dely, delz);
@@ -87,6 +94,22 @@ int main(int argc, char *argv[]){
 
   const double atol=1.e-3;
   const double dtol=1.e-3;
+  const double dinf=10.0*delx;
+
+  //Remove triangles that are too far from this domain
+  auto removeTriangles = [&] (const tri3 oneT) -> bool {
+    for(int m=0; m<3; m++) {
+      vec3d V=oneT.vertex[m];
+      if( V[0]>x0 && V[0]<xL && V[1]>y0 && V[1]<yL && V[2]>z0 && V[2]<zL ) return(false);
+    }
+    return(true);
+  };
+
+  triangles.erase(std::remove_if(triangles.begin(), triangles.end(), removeTriangles), triangles.end());
+  size_t tmin=boost::mpi::all_reduce(globalcomm, triangles.size(), boost::mpi::minimum<size_t>());
+  size_t tmax=boost::mpi::all_reduce(globalcomm, triangles.size(), boost::mpi::maximum<size_t>());
+  if(globalcomm.rank()==0) printf("After pruning, triangles min max count: %zu %zu\n", tmin, tmax);
+
   for(int k=0; k<NZ; k++){
     for(int j=0; j<NY; j++){
       for(int i=0; i<NX; i++){
@@ -98,7 +121,7 @@ int main(int argc, char *argv[]){
           vec3d V[3] = {oneT.vertex[0], oneT.vertex[1], oneT.vertex[2]};
           vec3d N = oneT.normal;
           vec3d C = oneT.centroid;
-          if((P-C).norm()>10.0*delx) continue;//Ignore triangles that are too far
+          if((P-C).norm()>dinf) continue;//Ignore triangles that are too far
           bool stop = false;
           // distance from plane
           vec3d Q = P-(N.dot(P-C))*N;
