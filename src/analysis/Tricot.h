@@ -216,12 +216,12 @@ class Tricot {
     /* ---------------------------------------------------------------------- */
     /* ---------------------------------------------------------------------- */
     /* ---------------------------------------------------------------------- */
-    void write_silo() const {
+    void write_silo(std::string prefix="Tricot") const {
       std::vector<int> num_vg;
       gather(globalcomm, num_vertices, num_vg, 0);
       int rank=cartcomm.yz.rank();
       char filename[100];
-      sprintf(filename, "tricot%03d.silo", cartcomm.x.rank());
+      sprintf(filename, "%s-%03d.silo", prefix.c_str(), cartcomm.x.rank());
       DBfile *file=nullptr;
       if(rank==0) file=DBCreate(filename, DB_CLOBBER, DB_LOCAL, NULL, DB_HDF5);
       for(int m=0; m<cartcomm.yz.size(); m++){
@@ -278,13 +278,13 @@ class Tricot {
         for(int n=0; n<globalcomm.size(); n++) {
           if(num_vg.at(n)!=0) {
             char name[100];
-            sprintf(name,"tricot%03d.silo:TricotMesh%03d", n%cartcomm.x.size(), n/cartcomm.x.size());
+            sprintf(name,"%s-%03d.silo:TricotMesh%03d", prefix.c_str(), n%cartcomm.x.size(), n/cartcomm.x.size());
             meshnames.push_back(std::string(name));
             meshnamesptr.push_back((char*)meshnames.back().c_str());
             meshtypes.push_back(DB_UCDMESH);
           }
         }
-        file=DBCreate("tricot.silo", DB_CLOBBER, DB_LOCAL, NULL, DB_HDF5);
+        file=DBCreate(std::string(prefix+".silo").c_str(), DB_CLOBBER, DB_LOCAL, NULL, DB_HDF5);
         DBPutMultimesh(file, "TricotMesh", meshnamesptr.size(), meshnamesptr.data(), meshtypes.data(), NULL);
         DBClose(file);
       }
