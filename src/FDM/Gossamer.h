@@ -114,8 +114,8 @@ class Gossamer {
         typename ScalarFieldType::HostMirror Hostglsend=Kokkos::create_mirror_view(glsend);
         typename ScalarFieldType::HostMirror Hostgrrecv=Kokkos::create_mirror_view(grrecv);
         Kokkos::deep_copy(Hostglsend, glsend);
-        reqs[0]=cartcomm.x.isend(lid, 64, (T*) Hostglsend.ptr_on_device(), NGHOST);
-        reqs[1]=cartcomm.x.irecv(rid, 64, (T*) Hostgrrecv.ptr_on_device(), NGHOST);
+        reqs[0]=cartcomm.x.isend(lid, 62, (T*) Hostglsend.ptr_on_device(), NGHOST);
+        reqs[1]=cartcomm.x.irecv(rid, 62, (T*) Hostgrrecv.ptr_on_device(), NGHOST);
         boost::mpi::wait_all(reqs, reqs+2);
         Kokkos::deep_copy(grrecv,Hostgrrecv);
       };
