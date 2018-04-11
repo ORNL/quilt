@@ -8,12 +8,13 @@
 #include "Utils.h"
 #include "FDM/Ikat.h"
 #include "IO/CollectiveSingleFile.h"
-#include "Gypsum.h"
+#include "Hackmanite.h"
+#include "Duftite.h"
 
 typedef Yarn::ScalarFieldType ScalarFieldType;
 typedef Yarn::VectorFieldType VectorFieldType;
 
-const int NX=16, NY=16, NZ=16;
+const int NX=32, NY=32, NZ=32;
 size_t NP=NX*NY*NZ;
 
 Corduroy cartcomm;
@@ -74,22 +75,36 @@ int main(int argc, char *argv[]){
   /* ---------------------------------------------------------------------- */
   // Begin initialization
   ScalarFieldType D("D", NP);
+  ScalarFieldType C   ("C", NP);
+  ScalarFieldType dCdn("d", NP);
+
   {
   ScalarFieldType F("F", NP);
   CollectiveReadScalarfromSingleFile(bovinitfile, NX, NY, NZ, F);
   Ikat<NX, NY, NZ>::compute_distance(F, 0.0, D);
+  Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) {
+       C(n)=1.0;
+    dCdn(n)=0.0;
+  } );
+  Duftite<NX,NY,NZ>::solve(D, C, dCdn);
+
   char timeext[20];
   sprintf(timeext,"%.5E", simtime);
   CollectiveWriteScalartoSingleFile("./data/D-"+std::string(timeext)+".dat", NX, NY, NZ, D);
   if(globalcomm.rank()==0)
       WriteBOVforScalarinSingleFile("./data/D-"+std::string(timeext)+".bov", NX, NY, NZ,
                                            "D-"+std::string(timeext)+".dat", "D");
+  CollectiveWriteScalartoSingleFile("./data/C-"+std::string(timeext)+".dat", NX, NY, NZ, C);
+  if(globalcomm.rank()==0)
+      WriteBOVforScalarinSingleFile("./data/C-"+std::string(timeext)+".bov", NX, NY, NZ,
+                                           "C-"+std::string(timeext)+".dat", "C");
   }
 
   /* ---------------------------------------------------------------------- */
   typedef std::chrono::high_resolution_clock Time;
   typedef std::chrono::duration<float> fsec;
   auto start_clock=Time::now();
+  if(globalcomm.rank()==0) printf(">------ %s %8d % 9e\n", Utils::now().c_str(), 0, simtime);
   timestepsize=param.getfloat("timestepsize");
   for (int timestepcount=1; timestepcount<=param.getint("numtimesteps"); timestepcount++) {// Begin time loop
     /* ---------------------------------------------------------------------- */
@@ -111,27 +126,32 @@ int main(int argc, char *argv[]){
     Kokkos::parallel_for(NP, KOKKOS_LAMBDA (const size_t& n) {
       DP(n) = D(n);
     } );
-    Gypsum<NX,NY,NZ>::calcRHS(DP, K1);
+    Duftite<NX,NY,NZ>::solve(DP, C, dCdn);
+    Hackmanite<NX,NY,NZ>::calcRHS(DP, C, K1);
 
     Kokkos::parallel_for(NP, KOKKOS_LAMBDA (const size_t& n) {
       DP(n) = D(n)-0.5*dt*K1(n);
     } );
-    Gypsum<NX,NY,NZ>::calcRHS(DP, K2);
+    Duftite<NX,NY,NZ>::solve(DP, C, dCdn);
+    Hackmanite<NX,NY,NZ>::calcRHS(DP, C, K2);
 
     Kokkos::parallel_for(NP, KOKKOS_LAMBDA (const size_t& n) {
       DP(n) = D(n)-0.5*dt*K2(n);
     } );
-    Gypsum<NX,NY,NZ>::calcRHS(DP, K3);
+    Duftite<NX,NY,NZ>::solve(DP, C, dCdn);
+    Hackmanite<NX,NY,NZ>::calcRHS(DP, C, K3);
 
     Kokkos::parallel_for(NP, KOKKOS_LAMBDA (const size_t& n) {
       DP(n) = D(n)-1.0*dt*K3(n);
     } );
-    Gypsum<NX,NY,NZ>::calcRHS(DP, K4);
+    Duftite<NX,NY,NZ>::solve(DP, C, dCdn);
+    Hackmanite<NX,NY,NZ>::calcRHS(DP, C, K4);
 
     Kokkos::parallel_for(NP, KOKKOS_LAMBDA (const size_t& n) {
       DP(n) = D(n)-dt*(K1(n)+2.0*K2(n)+2.0*K3(n)+K4(n))/6.0;
     } );
     Ikat<NX, NY, NZ>::compute_distance(DP, 0.0, D);
+    Duftite<NX,NY,NZ>::solve(D, C, dCdn);
     }
     // ----------------------------- End RK loop ---------------------------------------
     simtime+=timestepsize;
@@ -147,7 +167,13 @@ int main(int argc, char *argv[]){
       if(globalcomm.rank()==0)
           WriteBOVforScalarinSingleFile("./data/D-"+std::string(timeext)+".bov", NX, NY, NZ,
                                                "D-"+std::string(timeext)+".dat", "D");
+      CollectiveWriteScalartoSingleFile("./data/C-"+std::string(timeext)+".dat", NX, NY, NZ, C);
+      if(globalcomm.rank()==0)
+          WriteBOVforScalarinSingleFile("./data/C-"+std::string(timeext)+".bov", NX, NY, NZ,
+                                               "C-"+std::string(timeext)+".dat", "C");
     };
+    /* ---------------------------------------------------------------------- */
+    if(globalcomm.rank()==0) printf(">------ %s %8d % 9e\n", Utils::now().c_str(), timestepcount, simtime);
     /* ---------------------------------------------------------------------- */
   } // End time loop
   auto finish_clock=Time::now();
