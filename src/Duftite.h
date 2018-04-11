@@ -22,8 +22,8 @@ class Duftite {
     /* ---------------------------------------------------------------------- */
     static void solve(ScalarFieldType D, ScalarFieldType P, ScalarFieldType dPdn) {
       const size_t NP=(NX  )*(NY  )*(NZ  );
-      //Flux is given by dP/dn=Ko*Po;
-      double Ko=0.05;
+      double Ko=0.05; //Flux is given by dP/dn=Ko*Po;
+      if ( param.present("DuftiteKo") ) Ko=param.getfloat("DuftiteKo");
       Yarn::ScalarFieldType Pold ("P", NP);
       Kokkos::View<bool *> BB("BB", NP);
       Ikat<NX,NY,NZ>::mark_bounding_nodes(D, 0.0, BB);
@@ -45,6 +45,7 @@ class Duftite {
       int niter=0, nupdt=0;
       double dtol=1e-5;
       int maxiter=1000;
+      if ( param.present("DuftiteMaxiter") ) maxiter=param.getint("DuftiteMaxiter");
       do {
         niter++;
         Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) { Pold(n) = P(n); } );
