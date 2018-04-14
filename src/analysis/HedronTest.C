@@ -1,4 +1,3 @@
-#include <chrono>
 #include <stdio.h>
 #include "boost/mpi.hpp"
 #include "boost/mpi/collectives.hpp"
@@ -6,57 +5,21 @@
 #include "RunParams.h"
 #include "FDM/Yarn.h"
 #include "FDM/Greige.h"
-#include "FDM/Gossamer.h"
 #include "IO/CollectiveSingleFile.h"
 #include "GlobalVariables.h"
 #include "Hedron.h"
-#include "Tricot.h"
 #include "init/Sphere.h"
 
-const int NX=101, NY=101, NZ=101;
-const int px=1, py=1, pz=1;
+const int NX= 47, NY= 57, NZ= 45;
+const int px=2, py=2, pz=2;
 
 RunParams param;
 boost::mpi::communicator globalcomm;
 Corduroy cartcomm;
 Greige grid;
-double simtime=0.0;
-
-template<typename T>
-struct parallel_sum {
-  Kokkos::View<T *> V;
-  typedef T value_type;
-  parallel_sum (Kokkos::View<T *> V_) : V(V_) {};
-
-  KOKKOS_INLINE_FUNCTION
-  void operator()(const size_t n, T &sum) const { sum+=V(n); }
-
-  KOKKOS_INLINE_FUNCTION
-  void init(T &sum) const { sum=0.0; }
-
-  KOKKOS_INLINE_FUNCTION 
-  void join(volatile T &sum, volatile const T &V) const { sum+=V; }
-};
 
 int main(int argc, char *argv[]){
   boost::mpi::environment env(argc, argv);
-
-  int opt; std::string mechanismfile, inputfile;
-  while ((opt = getopt(argc, argv, "i:m:")) != -1) {
-    switch (opt) {
-    case 'i':
-      inputfile=std::string(optarg);
-      break;
-    case 'm':
-      mechanismfile=std::string(optarg);
-      break;
-    default: /* '?' */
-      fprintf(stderr, "Usage: %s [-i inputfile] [-m mechanismfile] \n", argv[0]);
-      exit(EXIT_FAILURE);
-    }
-  }
-
-  param=RunParams(globalcomm, inputfile);
 
   param.set("px", std::to_string(px));
   param.set("py", std::to_string(py));
@@ -68,11 +31,15 @@ int main(int argc, char *argv[]){
   param.set("dely", "0.1");
   param.set("delz", "0.1");
 
+  double delx=param.getfloat("delx");
+  double dely=param.getfloat("dely");
+  double delz=param.getfloat("delz");
+
   Kokkos::initialize();
 
   size_t NP=NX*NY*NZ;
   cartcomm=Corduroy(globalcomm, px, py, pz);
-  grid=Greige(-0.5*(NX*px-1), -0.5*(NY*py-1), -0.5*(NZ*pz-1), 1.0, 1.0, 1.0);
+  grid=Greige(-0.5*delx*(NX*px-1), -0.5*dely*(NY*py-1), -0.5*delz*(NZ*pz-1), delx, dely, delz);
 
   if(globalcomm.rank()==0){
     std::cout << "Initialized MPI with " << globalcomm.size() << " ranks\n";
@@ -82,17 +49,36 @@ int main(int argc, char *argv[]){
 
   Yarn::ScalarFieldType F("F", NP);
   initSphere(NP,NX,NY,NZ,F);
+  double pi=4.0*atan(1.0);
+  double rc=0.4*(grid.x(cartcomm.x.size()*NX-1)-grid.x(0));
+  double Vact=4.0/3.0*pi*rc*rc*rc;
+
+  {
+  double Vc=0.0;
+  Kokkos::parallel_reduce(NP, KOKKOS_LAMBDA(const size_t &n, double &lsum) {
+    if(F(n)<0.0) lsum+=1.0;
+  }, Vc);
+  Vc=boost::mpi::all_reduce(globalcomm, Vc, std::plus<double>());
+  Vc*=delx*dely*delz;
+  double err=std::fabs(Vc-Vact)/Vact;
+  if(globalcomm.rank()==0) printf("Cell  = %10.6e\tActual= %10.6e\tError = %10.6e\n",Vc, Vact, err);
+  }
 
   Hedron<NX,NY,NZ> isosurface;
   Kokkos::View<double *> VOF("VOF", NP);
   VOF=isosurface.compute_volume(F,0.0);
 
   double Vtot=0.0;
-  Kokkos::parallel_reduce(NP, parallel_sum<double>(VOF), Vtot);
+  Kokkos::parallel_reduce(NP, KOKKOS_LAMBDA(const size_t &n, double &lsum) {
+    lsum+=VOF(n);
+  }, Vtot);
   Vtot=boost::mpi::all_reduce(globalcomm, Vtot, std::plus<double>());
-  if(globalcomm.rank()==0) printf("Total volume = %10.4f\n",Vtot);
+
+  double err=std::fabs(Vtot-Vact)/Vact;
+  if(globalcomm.rank()==0) printf("Volume= %10.6e\tActual= %10.6e\tError = %10.6e\n",Vtot, Vact, err);
+
 
   Kokkos::finalize();
-  if (std::fabs(Vtot-267.946)/267.946<1e-3) return (0);
+  if (err<1e-3) return (0);
   return(1);
 }
