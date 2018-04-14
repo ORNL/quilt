@@ -3,6 +3,7 @@
 
 #include <assert.h>
 #include <silo.h>
+#include <boost/filesystem.hpp>
 #include "FDM/Yarn.h"
 #include "FDM/Inego.h"
 #include "GlobalVariables.h"
@@ -217,11 +218,20 @@ class Tricot {
     /* ---------------------------------------------------------------------- */
     /* ---------------------------------------------------------------------- */
     void write_silo(std::string prefix="Tricot") const {
+      if(globalcomm.rank()==0) {
+        std::string dirname=prefix+"_silodir";
+        if(!boost::filesystem::exists(dirname)) {
+          boost::filesystem::path dir(dirname);
+          boost::filesystem::create_directory(dir);
+        }
+      }
+      globalcomm.barrier();
+
       std::vector<int> num_vg;
       gather(globalcomm, num_vertices, num_vg, 0);
       int rank=cartcomm.yz.rank();
       char filename[100];
-      sprintf(filename, "%s-%03d.silo", prefix.c_str(), cartcomm.x.rank());
+      sprintf(filename, "%s_silodir/%s%06d.silo", prefix.c_str(), prefix.c_str(), cartcomm.x.rank());
       DBfile *file=nullptr;
       if(rank==0) file=DBCreate(filename, DB_CLOBBER, DB_LOCAL, NULL, DB_HDF5);
       for(int m=0; m<cartcomm.yz.size(); m++){
@@ -263,8 +273,8 @@ class Tricot {
         }
         double* coords[3]={xvVec.data(), yvVec.data(), zvVec.data()};
         char meshname[100], zonename[100];
-        sprintf(meshname, "TricotMesh%03d", m);
-        sprintf(zonename, "TricotZone%03d", m);
+        sprintf(meshname, "TricotMesh%06d", m);
+        sprintf(zonename, "TricotZone%06d", m);
         DBPutUcdmesh(file, meshname, 3, NULL, coords, num_v2, num_t2, zonename, NULL, DB_DOUBLE, NULL);
         DBPutZonelist2(file, zonename, num_t2, 3, trVec.data(), 3*num_t2, 0, 0, 0,
                 (std::vector<int>{DB_ZONETYPE_TRIANGLE}).data(),
@@ -278,7 +288,8 @@ class Tricot {
         for(int n=0; n<globalcomm.size(); n++) {
           if(num_vg.at(n)!=0) {
             char name[100];
-            sprintf(name,"%s-%03d.silo:TricotMesh%03d", prefix.c_str(), n%cartcomm.x.size(), n/cartcomm.x.size());
+            sprintf(name,"%s_silodir/%s%06d.silo:TricotMesh%06d",
+                prefix.c_str(), prefix.c_str(), n%cartcomm.x.size(), n/cartcomm.x.size());
             meshnames.push_back(std::string(name));
             meshnamesptr.push_back((char*)meshnames.back().c_str());
             meshtypes.push_back(DB_UCDMESH);
