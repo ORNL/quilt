@@ -1,14 +1,20 @@
 #include <stdio.h>
+#include <iostream>
+#include <fstream>
 #include "boost/mpi.hpp"
 #include "boost/mpi/collectives.hpp"
+#include <boost/archive/xml_oarchive.hpp>
+#include <boost/serialization/vector.hpp>
+#include <boost/serialization/nvp.hpp>
 #include "Utils.h"
 #include "RunParams.h"
 #include "FDM/Yarn.h"
 #include "FDM/Greige.h"
 #include "IO/CollectiveSingleFile.h"
 #include "GlobalVariables.h"
-#include "Hedron.h"
+#include "analysis/Hedron.h"
 #include "init/Sphere.h"
+#include "analysis/Stammel.h"
 
 const int NX= 47, NY= 57, NZ= 45;
 const int px=2, py=2, pz=2;
@@ -77,6 +83,12 @@ int main(int argc, char *argv[]){
   double err=std::fabs(Vtot-Vact)/Vact;
   if(globalcomm.rank()==0) printf("Volume= %10.6e\tActual= %10.6e\tError = %10.6e\n",Vtot, Vact, err);
 
+  std::vector<double> Vx=Stammel<NX,NY,NZ>::sum_yz(VOF);
+  std::vector<double> Vxg;
+  boost::mpi::all_gather(cartcomm.x, Vx.data(), NX, Vxg);
+  std::ofstream ofs("HedronVx.xml");
+  boost::archive::xml_oarchive oa(ofs);
+  oa & boost::serialization::make_nvp("Vx", Vxg);
 
   Kokkos::finalize();
   if (err<1e-3) return (0);

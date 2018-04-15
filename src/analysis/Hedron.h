@@ -20,7 +20,7 @@
 
 // Computes volume of a polyhedron made up of triangulated isosurface and partial cell faces.
 
-template <size_t NX, size_t NY, size_t NZ>
+template <int NX, int NY, int NZ>
 class Hedron {
  private:
     size_t NP=NX*NY*NZ;
