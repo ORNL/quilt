@@ -1,6 +1,12 @@
 #include <chrono>
+#include <sstream>
+#include <iomanip>
 #include "boost/mpi.hpp"
 #include "boost/mpi/collectives.hpp"
+#include <boost/archive/xml_oarchive.hpp>
+#include <boost/serialization/vector.hpp>
+#include <boost/serialization/map.hpp>
+#include <boost/serialization/nvp.hpp>
 #include "GlobalVariables.h"
 #include "FDM/Yarn.h"
 #include "FDM/Corduroy.h"
@@ -10,9 +16,13 @@
 #include "IO/CollectiveSingleFile.h"
 #include "Hackmanite.h"
 #include "Duftite.h"
+#include "analysis/Tricot.h"
+#include "analysis/Hedron.h"
+#include "analysis/Stammel.h"
 
 typedef Yarn::ScalarFieldType ScalarFieldType;
 typedef Yarn::VectorFieldType VectorFieldType;
+typedef Kokkos::View<bool *>  BoolYNFieldType;
 
 const int NX=32, NY=32, NZ=32;
 size_t NP=NX*NY*NZ;
@@ -25,6 +35,56 @@ Greige grid;
 double simtime=0.0;
 double timestepsize=0.0;
 double last_checkpoint_simtime=0.0;
+
+/* ---------------------------------------------------------------------- */
+void GrowAnalysis(std::string timeext, ScalarFieldType D, ScalarFieldType C) {
+  CollectiveWriteScalartoSingleFile("./data/D-"+timeext+".dat", NX, NY, NZ, D);
+  if(globalcomm.rank()==0)
+      WriteBOVforScalarinSingleFile("./data/D-"+timeext+".bov", NX, NY, NZ,
+                                           "D-"+timeext+".dat", "D");
+  CollectiveWriteScalartoSingleFile("./data/C-"+timeext+".dat", NX, NY, NZ, C);
+  if(globalcomm.rank()==0)
+      WriteBOVforScalarinSingleFile("./data/C-"+timeext+".bov", NX, NY, NZ,
+                                           "C-"+timeext+".dat", "C");
+
+  size_t NG=(NX+1)*(NY+1)*(NZ+1);
+  Yarn::ScalarFieldType G("G", NG);
+  Gossamer<double, NX, NY, NZ, 0, 1, 0, 1, 0, 1>::fill_ghost(D, G);
+  Tricot<NX, NY, NZ> isosurf;
+  isosurf.Triangulate(G, 0.0, NX+1, NY+1, NZ+1);
+  isosurf.write_silo("tricotD-"+timeext);
+
+  Hedron<NX,NY,NZ> volume;
+  Kokkos::View<double *> VOF("VOF", NP);
+  VOF=volume.compute_volume(D,0.0);
+
+  std::ofstream ofs("Grow-"+timeext+".xml");
+  boost::archive::xml_oarchive oa(ofs);
+
+  oa & boost::serialization::make_nvp("simtime", simtime);
+
+  std::vector<double> VOFx=Stammel<NX,NY,NZ>::sum_yz(VOF);
+  std::vector<double> VOFxg;
+  boost::mpi::all_gather(cartcomm.x, VOFx.data(), NX, VOFxg);
+  oa & boost::serialization::make_nvp("VOFx", VOFxg);
+
+  BoolYNFieldType cn("cn", NP);
+  ScalarFieldType wt("wt", NP);
+  Kokkos::parallel_for(NP ,KOKKOS_LAMBDA(const size_t &n) {
+      wt(n)=1.0;
+      if(D(n)>0.0) cn(n)=true;
+  } );
+
+  std::vector<double> Dx=Stammel<NX,NY,NZ>::sum_yz(wt, cn, wt);
+  std::vector<double> Dxg;
+  boost::mpi::all_gather(cartcomm.x, Dx.data(), NX, Dxg);
+  oa & boost::serialization::make_nvp("Dx", Dxg);
+
+  std::vector<double> Cx=Stammel<NX,NY,NZ>::sum_yz( C, cn, wt);
+  std::vector<double> Cxg;
+  boost::mpi::all_gather(cartcomm.x, Cx.data(), NX, Cxg);
+  oa & boost::serialization::make_nvp("Cx", Cxg);
+}
 
 /* ---------------------------------------------------------------------- */
 int main(int argc, char *argv[]){
@@ -82,23 +142,17 @@ int main(int argc, char *argv[]){
   ScalarFieldType F("F", NP);
   CollectiveReadScalarfromSingleFile(bovinitfile, NX, NY, NZ, F);
   Ikat<NX, NY, NZ>::compute_distance(F, 0.0, D);
+  }
+
   Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) {
        C(n)=1.0;
     dCdn(n)=0.0;
   } );
   Duftite<NX,NY,NZ>::solve(D, C, dCdn);
 
-  char timeext[20];
-  sprintf(timeext,"%.5E", simtime);
-  CollectiveWriteScalartoSingleFile("./data/D-"+std::string(timeext)+".dat", NX, NY, NZ, D);
-  if(globalcomm.rank()==0)
-      WriteBOVforScalarinSingleFile("./data/D-"+std::string(timeext)+".bov", NX, NY, NZ,
-                                           "D-"+std::string(timeext)+".dat", "D");
-  CollectiveWriteScalartoSingleFile("./data/C-"+std::string(timeext)+".dat", NX, NY, NZ, C);
-  if(globalcomm.rank()==0)
-      WriteBOVforScalarinSingleFile("./data/C-"+std::string(timeext)+".bov", NX, NY, NZ,
-                                           "C-"+std::string(timeext)+".dat", "C");
-  }
+  std::stringstream ss;
+  ss << std::setw(6) << std::setfill('0') << 0;
+  GrowAnalysis(ss.str(), D, C);
 
   /* ---------------------------------------------------------------------- */
   typedef std::chrono::high_resolution_clock Time;
@@ -156,22 +210,9 @@ int main(int argc, char *argv[]){
     // ----------------------------- End RK loop ---------------------------------------
     simtime+=timestepsize;
     /* ---------------------------------------------------------------------- */
-    //checkpoint under these conditions
-    if( ( param.present("checkpointfrequency") && timestepcount%param.getint("checkpointfrequency")==0 )  ||
-        ( param.present("checkpointinterval") && simtime>last_checkpoint_simtime+param.getfloat("checkpointinterval") )
-      ) {
-      char timeext[20];
-      sprintf(timeext,"%.5E", simtime);
-      last_checkpoint_simtime=simtime;
-      CollectiveWriteScalartoSingleFile("./data/D-"+std::string(timeext)+".dat", NX, NY, NZ, D);
-      if(globalcomm.rank()==0)
-          WriteBOVforScalarinSingleFile("./data/D-"+std::string(timeext)+".bov", NX, NY, NZ,
-                                               "D-"+std::string(timeext)+".dat", "D");
-      CollectiveWriteScalartoSingleFile("./data/C-"+std::string(timeext)+".dat", NX, NY, NZ, C);
-      if(globalcomm.rank()==0)
-          WriteBOVforScalarinSingleFile("./data/C-"+std::string(timeext)+".bov", NX, NY, NZ,
-                                               "C-"+std::string(timeext)+".dat", "C");
-    };
+    std::stringstream ss;
+    ss << std::setw(6) << std::setfill('0') << timestepcount;
+    GrowAnalysis(ss.str(), D, C);
     /* ---------------------------------------------------------------------- */
     if(globalcomm.rank()==0) printf(">------ %s %8d % 9e\n", Utils::now().c_str(), timestepcount, simtime);
     /* ---------------------------------------------------------------------- */
