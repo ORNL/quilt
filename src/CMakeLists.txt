@@ -26,6 +26,8 @@ include_directories(${HDF5_INCLUDE_DIRS})
 find_package(Eigen3 3.3)
 include_directories(${EIGEN3_INCLUDE_DIRS})
 
+add_definitions(-DBOOST_NO_AUTO_PTR)
+
 #----------------------------------------------------------------------
 if(QUILT_USE_CUDA)
   set(CMAKE_CXX_COMPILER ${KOKKOS_DIR}/bin/nvcc_wrapper)
