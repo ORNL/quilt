@@ -43,16 +43,7 @@ int main(int argc, char *argv[]){
   if(globalcomm.rank()==0)
       WriteBOVforScalarinSingleFile("tricotF.bov", NX, NY, NZ, "tricotF.dat", "F");
 
-  size_t NG=(NX+1)*(NY+1)*(NZ+1);
-  Yarn::ScalarFieldType G("G", NG);
-  Gossamer<double, NX, NY, NZ, 0, 1, 0, 1, 0, 1>::fill_ghost(F, G);
-
-  int MX=NX+1, MY=NY+1, MZ=NZ+1;
-  if(cartcomm.x.rank()==px-1) MX=NX;
-  if(cartcomm.y.rank()==py-1) MY=NY;
-  if(cartcomm.z.rank()==pz-1) MZ=NZ;
-  Tricot<NX, NY, NZ> isosurf;
-  isosurf.Triangulate(G, 200.0, MX, MY, MZ);
+  Tricot<NX, NY, NZ> isosurf(F, 200.0);
   isosurf.write_silo();
 
   Kokkos::finalize();

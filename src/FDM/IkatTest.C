@@ -3,7 +3,6 @@
 #include "FDM/Greige.h"
 #include "IO/CollectiveSingleFile.h"
 #include "GlobalVariables.h"
-#include "analysis/Tricot.h"
 #include "FDM/Ikat.h"
 #include "init/TwoCylinders.h"
 

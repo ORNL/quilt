@@ -47,11 +47,7 @@ void GrowAnalysis(std::string timeext, ScalarFieldType D, ScalarFieldType C) {
       WriteBOVforScalarinSingleFile("./data/C-"+timeext+".bov", NX, NY, NZ,
                                            "C-"+timeext+".dat", "C");
 
-  size_t NG=(NX+1)*(NY+1)*(NZ+1);
-  Yarn::ScalarFieldType G("G", NG);
-  Gossamer<double, NX, NY, NZ, 0, 1, 0, 1, 0, 1>::fill_ghost(D, G);
-  Tricot<NX, NY, NZ> isosurf;
-  isosurf.Triangulate(G, 0.0, NX+1, NY+1, NZ+1);
+  Tricot<NX, NY, NZ> isosurf(D, 0.0);
   isosurf.write_silo("tricotD-"+timeext);
 
   Hedron<NX,NY,NZ> volume;

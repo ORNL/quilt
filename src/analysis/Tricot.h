@@ -6,6 +6,7 @@
 #include <boost/filesystem.hpp>
 #include "FDM/Yarn.h"
 #include "FDM/Inego.h"
+#include "FDM/Gossamer.h"
 #include "GlobalVariables.h"
 
 #if defined(__CUDACC__)
@@ -42,11 +43,22 @@ class Tricot {
   public:
     Tricot() : num_vertices(0), num_triangles(0) {}
     /* ---------------------------------------------------------------------- */
+    Tricot(ScalarFieldType H, double isolevel) : num_vertices(0), num_triangles(0) {
+      Triangulate(H, isolevel);
+    }
     /* ---------------------------------------------------------------------- */
-    /* ---------------------------------------------------------------------- */
-    void Triangulate(ScalarFieldType F, double isolevel, size_t MX=KX, size_t MY=KY, size_t MZ=KZ) {
+    void Triangulate(ScalarFieldType H, double isolevel) {
+      assert(H.dimension_0()==NX*NY*NZ);
+
+      size_t NG=(NX+1)*(NY+1)*(NZ+1);
+      Yarn::ScalarFieldType F("F", NG);
+      Gossamer<double, NX, NY, NZ, 0, 1, 0, 1, 0, 1>::fill_ghost(H, F);
+
+      int MX=NX+1, MY=NY+1, MZ=NZ+1;
+      if(cartcomm.x.rank()==cartcomm.x.size()-1) MX=NX;
+      if(cartcomm.y.rank()==cartcomm.y.size()-1) MY=NY;
+      if(cartcomm.z.rank()==cartcomm.z.size()-1) MZ=NZ;
       assert(MX<=KX && MY<=KY && MZ<=KZ);
-      assert(F.dimension_0()==KX*KY*KZ);
 
       std::vector<int> tT=triTable();
       IndexType triTable("triTable", 256*16);
