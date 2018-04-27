@@ -30,7 +30,7 @@ class Tricot {
     static const int KX=NX+1;
     static const int KY=NY+1;
     static const int KZ=NZ+1;
-    size_t NP=KX*KY*KZ;
+    size_t const NG=KX*KY*KZ;
 
     int num_vertices;
     int num_triangles;
@@ -41,18 +41,22 @@ class Tricot {
     static const int XEDGE=1, YEDGE=2, ZEDGE=3;
 
   public:
+    typedef Kokkos::View<double *> ScalarVertexType;
+    std::map<std::string, ScalarVertexType> ScalarVertexVariables;
+
+  public:
     Tricot() : num_vertices(0), num_triangles(0) {}
     /* ---------------------------------------------------------------------- */
-    Tricot(ScalarFieldType H, double isolevel) : num_vertices(0), num_triangles(0) {
-      Triangulate(H, isolevel);
+    Tricot(ScalarFieldType FI, double isolevel) : num_vertices(0), num_triangles(0) {
+      Triangulate(FI, isolevel);
     }
     /* ---------------------------------------------------------------------- */
-    void Triangulate(ScalarFieldType H, double isolevel) {
-      assert(H.dimension_0()==NX*NY*NZ);
+    void Triangulate(ScalarFieldType FI, double isolevel) {
+      assert(FI.dimension_0()==NX*NY*NZ);
 
       size_t NG=(NX+1)*(NY+1)*(NZ+1);
       Yarn::ScalarFieldType F("F", NG);
-      Gossamer<double, NX, NY, NZ, 0, 1, 0, 1, 0, 1>::fill_ghost(H, F);
+      Gossamer<double, NX, NY, NZ, 0, 1, 0, 1, 0, 1>::fill_ghost(FI, F);
 
       int MX=NX+1, MY=NY+1, MZ=NZ+1;
       if(cartcomm.x.rank()==cartcomm.x.size()-1) MX=NX;
@@ -78,14 +82,14 @@ class Tricot {
       Kokkos::deep_copy(triCount, triCountHost);
 
       int num_xvert, num_yvert, num_zvert;
-      IndexType xEdg("xEdg", NP);
-      IndexType yEdg("yEdg", NP);
-      IndexType zEdg("zEdg", NP);
-      IndexType tSwp("tSwp", NP);
-      IndexType nCub("nCub", NP);
-      IndexType nTrg("nTrg", NP);
+      IndexType xEdg("xEdg", NG);
+      IndexType yEdg("yEdg", NG);
+      IndexType zEdg("zEdg", NG);
+      IndexType tSwp("tSwp", NG);
+      IndexType nCub("nCub", NG);
+      IndexType nTrg("nTrg", NG);
 
-      Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) {
+      Kokkos::parallel_for(NG, KOKKOS_LAMBDA(const size_t& n) {
           xEdg(n)=yEdg(n)=zEdg(n)=0;
           int      i,j,k;
           TUP::tie(i,j,k) = Inego<KX,KY,KZ>(n);
@@ -104,32 +108,32 @@ class Tricot {
       } );
 
       num_vertices=0;
-      Kokkos::parallel_reduce(NP, KOKKOS_LAMBDA(const size_t& n, int& lsum) { lsum+=xEdg(n); }, num_xvert);
-      Kokkos::parallel_reduce(NP, KOKKOS_LAMBDA(const size_t& n, int& lsum) { lsum+=yEdg(n); }, num_yvert);
-      Kokkos::parallel_reduce(NP, KOKKOS_LAMBDA(const size_t& n, int& lsum) { lsum+=zEdg(n); }, num_zvert);
+      Kokkos::parallel_reduce(NG, KOKKOS_LAMBDA(const size_t& n, int& lsum) { lsum+=xEdg(n); }, num_xvert);
+      Kokkos::parallel_reduce(NG, KOKKOS_LAMBDA(const size_t& n, int& lsum) { lsum+=yEdg(n); }, num_yvert);
+      Kokkos::parallel_reduce(NG, KOKKOS_LAMBDA(const size_t& n, int& lsum) { lsum+=zEdg(n); }, num_zvert);
       num_vertices=num_xvert+num_yvert+num_zvert;
 
       if(num_vertices==0) return;
 
       std::swap(tSwp, xEdg);
-      Kokkos::parallel_scan(NP, KOKKOS_LAMBDA(const size_t& n, int& upd, const bool& final) {
+      Kokkos::parallel_scan(NG, KOKKOS_LAMBDA(const size_t& n, int& upd, const bool& final) {
           if(final) xEdg(n)=upd;
           upd+=tSwp(n);
       } );
 
       std::swap(tSwp, yEdg);
-      Kokkos::parallel_scan(NP, KOKKOS_LAMBDA(const size_t& n, int& upd, const bool& final) {
+      Kokkos::parallel_scan(NG, KOKKOS_LAMBDA(const size_t& n, int& upd, const bool& final) {
           if(final) yEdg(n)=upd;
           upd+=tSwp(n);
       } );
 
       std::swap(tSwp, zEdg);
-      Kokkos::parallel_scan(NP, KOKKOS_LAMBDA(const size_t& n, int& upd, const bool& final) {
+      Kokkos::parallel_scan(NG, KOKKOS_LAMBDA(const size_t& n, int& upd, const bool& final) {
           if(final) zEdg(n)=upd;
           upd+=tSwp(n);
       } );
 
-      Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) {
+      Kokkos::parallel_for(NG, KOKKOS_LAMBDA(const size_t& n) {
           yEdg(n)+=num_xvert;
           zEdg(n)+=num_xvert+num_yvert;
       } );
@@ -140,7 +144,7 @@ class Tricot {
       IndexType locl_dirn=vert_dirn=IndexType("vert_dirn", num_vertices);
       RatioType locl_rato=vert_rato=RatioType("vert_rato", num_vertices);
 
-      Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) {
+      Kokkos::parallel_for(NG, KOKKOS_LAMBDA(const size_t& n) {
           int      i,j,k;
           TUP::tie(i,j,k) = Inego<KX,KY,KZ>(n);
           if( i<MX-1) {
@@ -191,17 +195,17 @@ class Tricot {
           }
       } );
 
-      Kokkos::parallel_reduce(NP, KOKKOS_LAMBDA(const size_t& n, int& lsum) { lsum+=nTrg(n); }, num_triangles);
+      Kokkos::parallel_reduce(NG, KOKKOS_LAMBDA(const size_t& n, int& lsum) { lsum+=nTrg(n); }, num_triangles);
 
       std::swap(tSwp, nTrg);
-      Kokkos::parallel_scan(NP, KOKKOS_LAMBDA(const size_t& n, int& upd, const bool& final) {
+      Kokkos::parallel_scan(NG, KOKKOS_LAMBDA(const size_t& n, int& upd, const bool& final) {
           if(final) nTrg(n)=upd;
           upd+=tSwp(n);
       } );
 
       IndexType locl_trngl=trngl=IndexType("trngl", num_triangles*3);
 
-      Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) {
+      Kokkos::parallel_for(NG, KOKKOS_LAMBDA(const size_t& n) {
           int      i,j,k;
           TUP::tie(i,j,k) = Inego<KX,KY,KZ>(n);
           if( i<MX-1 && j<MY-1 && k<MZ-1) {
@@ -227,6 +231,36 @@ class Tricot {
     }
 
     /* ---------------------------------------------------------------------- */
+    void InterpolateVariable(std::string varname, ScalarFieldType FI) {
+      assert(FI.dimension_0()==NX*NY*NZ);
+      ScalarVertexType FV("FV", num_vertices);
+      ScalarVertexVariables.insert(std::make_pair(varname, FV));
+
+      Yarn::ScalarFieldType FG("FG", NG);
+      Gossamer<double, NX, NY, NZ, 0, 1, 0, 1, 0, 1>::fill_ghost(FI, FG);
+      if(num_vertices==0) return;
+
+      IndexType locl_iloc=vert_iloc;
+      IndexType locl_jloc=vert_jloc;
+      IndexType locl_kloc=vert_kloc;
+      IndexType locl_dirn=vert_dirn;
+      RatioType locl_rato=vert_rato;
+      Kokkos::parallel_for(num_vertices, KOKKOS_LAMBDA(const size_t &n) {
+        int i=locl_iloc(n);
+        int j=locl_jloc(n);
+        int k=locl_kloc(n);
+        double r0=locl_rato(n);
+        double r1=1.0-r0;
+        size_t n0, n1;
+                                n0 = Inego<KX,KY,KZ>(i  , j  , k  );
+        if(locl_dirn(n)==XEDGE) n1 = Inego<KX,KY,KZ>(i+1, j  , k  );
+        if(locl_dirn(n)==YEDGE) n1 = Inego<KX,KY,KZ>(i  , j+1, k  );
+        if(locl_dirn(n)==ZEDGE) n1 = Inego<KX,KY,KZ>(i  , j  , k+1);
+        FV(n) = ( r0*FG(n0) + r1*FG(n1) );
+      } );
+    }
+
+    /* ---------------------------------------------------------------------- */
     /* ---------------------------------------------------------------------- */
     /* ---------------------------------------------------------------------- */
     void write_silo(std::string prefix="Tricot") const {
@@ -242,7 +276,7 @@ class Tricot {
       std::vector<int> num_vg;
       gather(globalcomm, num_vertices, num_vg, 0);
       int rank=cartcomm.yz.rank();
-      char filename[100];
+      char filename[1000], dirname[1000], meshname[1000], zonename[1000];
       sprintf(filename, "%s_silodir/%s%06d.silo", prefix.c_str(), prefix.c_str(), cartcomm.x.rank());
       DBfile *file=nullptr;
       if(rank==0) file=DBCreate(filename, DB_CLOBBER, DB_LOCAL, NULL, DB_HDF5);
@@ -261,6 +295,15 @@ class Tricot {
           cartcomm.yz.send(0, 49, yvVec);
           cartcomm.yz.send(0, 50, zvVec);
           cartcomm.yz.send(0, 51, trVec);
+          int varnum=0;
+          for(auto it: ScalarVertexVariables) {
+            varnum++;
+            ScalarVertexType FV=it.second;
+            ScalarVertexType::HostMirror FVHost = Kokkos::create_mirror_view(FV);
+            Kokkos::deep_copy(FVHost, FV);
+            std::vector<double> FVVec(FVHost.ptr_on_device(), FVHost.ptr_on_device()+num_vertices);
+            cartcomm.yz.send(0, 70+varnum, FVVec);
+          }
           return;
         }
         std::vector<double> xvVec, yvVec, zvVec;
@@ -284,55 +327,70 @@ class Tricot {
           cartcomm.yz.recv(m, 51, trVec);
         }
         double* coords[3]={xvVec.data(), yvVec.data(), zvVec.data()};
-        char meshname[100], zonename[100];
+        sprintf( dirname, "TricotMesh%06d", m);
+        DBMkDir (file, dirname);
+        DBSetDir(file, dirname);
         sprintf(meshname, "TricotMesh%06d", m);
         sprintf(zonename, "TricotZone%06d", m);
         DBPutUcdmesh(file, meshname, 3, NULL, coords, num_v2, num_t2, zonename, NULL, DB_DOUBLE, NULL);
         DBPutZonelist2(file, zonename, num_t2, 3, trVec.data(), 3*num_t2, 0, 0, 0,
                 (std::vector<int>{DB_ZONETYPE_TRIANGLE}).data(),
                 (std::vector<int>{3}).data(), (std::vector<int>{num_t2}).data(), 1, NULL);
+
+        int varnum=0;
+        for(auto it: ScalarVertexVariables) {
+          varnum++;
+          std::vector<double> FVVec;
+          if(m==0){
+            ScalarVertexType FV=it.second;
+            ScalarVertexType::HostMirror FVHost = Kokkos::create_mirror_view(FV);
+            Kokkos::deep_copy(FVHost, FV);
+            FVVec=std::vector<double>(FVHost.ptr_on_device(), FVHost.ptr_on_device()+num_vertices);
+          } else {
+            cartcomm.yz.recv(m, 70+varnum, FVVec);
+          }
+          DBPutUcdvar1(file, it.first.c_str(), meshname, FVVec.data(), num_v2, NULL, 0, DB_DOUBLE, DB_NODECENT, NULL);
+        }
+        DBSetDir(file, "/");
       }
       if(rank==0) DBClose(file);
       if(globalcomm.rank()==0) {
+        std::vector<std::string> pathnames;
         std::vector<std::string> meshnames;
         std::vector<char*> meshnamesptr;
         std::vector<int> meshtypes;
+        std::vector<int> vartypes;
         for(int n=0; n<globalcomm.size(); n++) {
           if(num_vg.at(n)!=0) {
-            char name[100];
-            sprintf(name,"%s_silodir/%s%06d.silo:TricotMesh%06d",
-                prefix.c_str(), prefix.c_str(), n%cartcomm.x.size(), n/cartcomm.x.size());
+            char name[1000];
+            sprintf(filename, "%s_silodir/%s%06d.silo", prefix.c_str(), prefix.c_str(), n%cartcomm.x.size());
+            sprintf( dirname,"TricotMesh%06d", n/cartcomm.x.size());
+            sprintf(meshname,"TricotMesh%06d", n/cartcomm.x.size());
+            sprintf(name,"%s:%s/%s", filename,  dirname, meshname);
             meshnames.push_back(std::string(name));
             meshnamesptr.push_back((char*)meshnames.back().c_str());
             meshtypes.push_back(DB_UCDMESH);
+            sprintf(name, "%s:%s", filename,  dirname);
+            pathnames.push_back(std::string(name));
+            vartypes.push_back(DB_UCDVAR);
           }
         }
         file=DBCreate(std::string(prefix+".silo").c_str(), DB_CLOBBER, DB_LOCAL, NULL, DB_HDF5);
         DBPutMultimesh(file, "TricotMesh", meshnamesptr.size(), meshnamesptr.data(), meshtypes.data(), NULL);
+
+        auto writemultivar = [=](std::string varname) {
+          std::vector<std::string> varnames;
+          std::vector<char*> varnamesptr;
+          for(auto str: pathnames) {
+            varnames.push_back(str+"/"+varname);
+            varnamesptr.push_back((char*)varnames.back().c_str());
+          }
+          DBPutMultivar (file, varname.c_str(), varnamesptr.size(), varnamesptr.data(), vartypes.data(), NULL);
+        };
+
+        for(auto it: ScalarVertexVariables) writemultivar(it.first);
         DBClose(file);
       }
-      return;
-    }
-
-    /* ---------------------------------------------------------------------- */
-    /* ---------------------------------------------------------------------- */
-    /* ---------------------------------------------------------------------- */
-    void mark_bounding_nodes(Kokkos::View<bool *> B){
-      assert(B.dimension_0()==KX*KY*KZ);
-      Kokkos::parallel_for(KX*KY*KZ, KOKKOS_LAMBDA(const size_t& n) { B(n)=false; } );
-      IndexType locl_iloc=vert_iloc;
-      IndexType locl_jloc=vert_jloc;
-      IndexType locl_kloc=vert_kloc;
-      IndexType locl_dirn=vert_dirn;
-      Kokkos::parallel_for(num_vertices, KOKKOS_LAMBDA(const size_t& n) {
-        int i=locl_iloc(n);
-        int j=locl_jloc(n);
-        int k=locl_kloc(n);
-                                B(Inego<KX,KY,KZ>(i  , j  , k  ))=true;
-        if(locl_dirn(n)==XEDGE) B(Inego<KX,KY,KZ>(i+1, j  , k  ))=true;
-        if(locl_dirn(n)==YEDGE) B(Inego<KX,KY,KZ>(i  , j+1, k  ))=true;
-        if(locl_dirn(n)==ZEDGE) B(Inego<KX,KY,KZ>(i  , j  , k+1))=true;
-      } );
       return;
     }
 

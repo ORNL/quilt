@@ -44,6 +44,11 @@ int main(int argc, char *argv[]){
       WriteBOVforScalarinSingleFile("tricotF.bov", NX, NY, NZ, "tricotF.dat", "F");
 
   Tricot<NX, NY, NZ> isosurf(F, 200.0);
+
+  isosurf.InterpolateVariable("F", F);
+  Yarn::ScalarFieldType G("G", NP);
+  Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t &n) { G(n)=F(n)+50.0;} );
+  isosurf.InterpolateVariable("G", G);
   isosurf.write_silo();
 
   Kokkos::finalize();
