@@ -231,14 +231,20 @@ class Tricot {
     }
 
     /* ---------------------------------------------------------------------- */
-    void InterpolateVariable(std::string varname, ScalarFieldType FI) {
+    void InsertVariable(std::string varname, ScalarFieldType FI) {
+      assert(FI.dimension_0()==NX*NY*NZ);
+      ScalarVertexType FV=InterpolateVariable(FI);
+      ScalarVertexVariables.insert(std::make_pair(varname, FV));
+    }
+
+    /* ---------------------------------------------------------------------- */
+    ScalarVertexType InterpolateVariable(ScalarFieldType FI) {
       assert(FI.dimension_0()==NX*NY*NZ);
       ScalarVertexType FV("FV", num_vertices);
-      ScalarVertexVariables.insert(std::make_pair(varname, FV));
 
       Yarn::ScalarFieldType FG("FG", NG);
       Gossamer<double, NX, NY, NZ, 0, 1, 0, 1, 0, 1>::fill_ghost(FI, FG);
-      if(num_vertices==0) return;
+      if(num_vertices==0) return FV;
 
       IndexType locl_iloc=vert_iloc;
       IndexType locl_jloc=vert_jloc;
@@ -258,6 +264,7 @@ class Tricot {
         if(locl_dirn(n)==ZEDGE) n1 = Inego<KX,KY,KZ>(i  , j  , k+1);
         FV(n) = ( r0*FG(n0) + r1*FG(n1) );
       } );
+      return FV;
     }
 
     /* ---------------------------------------------------------------------- */
