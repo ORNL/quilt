@@ -247,6 +247,7 @@ class Tricot {
       double delz=param.present("delz") ? param.getfloat("delz") : 1.0;
       trngl_area=RatioType("trngl_area", num_triangles);
       if(num_vertices==0) return;
+      IndexType locl_trngl=trngl;
       IndexType locl_iloc=vert_iloc;
       IndexType locl_jloc=vert_jloc;
       IndexType locl_kloc=vert_kloc;
@@ -256,7 +257,7 @@ class Tricot {
       Kokkos::parallel_for(num_triangles, KOKKOS_LAMBDA(const size_t &n) {
         double xv[3], yv[3], zv[3];
         for(int m=0; m<3; m++) {
-          int v=trngl(n*3+m);
+          int v=locl_trngl(n*3+m);
           xv[m]=locl_iloc(v);
           yv[m]=locl_jloc(v);
           zv[m]=locl_kloc(v);
@@ -330,6 +331,7 @@ class Tricot {
       ScalarVertexType FV=InterpolateVariable(FI);
       ScalarFieldType S("S", NX*NY*NZ);
       Kokkos::View<double *, Kokkos::MemoryTraits<Kokkos::Atomic>> S_a=S;
+      IndexType locl_trngl=trngl;
       IndexType locl_iloc=trngl_iloc;
       IndexType locl_jloc=trngl_jloc;
       IndexType locl_kloc=trngl_kloc;
@@ -340,7 +342,7 @@ class Tricot {
         int k=locl_kloc(n);
         size_t n0 = Inego<NX,NY,NZ>(i, j, k);
         double f1=locl_area(n);
-        S_a(n0)+=locl_area(n)*(FV(trngl(n*3+0))+FV(trngl(n*3+1))+FV(trngl(n*3+2)))/3.0;
+        S_a(n0)+=locl_area(n)*(FV(locl_trngl(n*3+0))+FV(locl_trngl(n*3+1))+FV(locl_trngl(n*3+2)))/3.0;
       } );
       return S;
     };
