@@ -37,6 +37,8 @@ class Tricot {
     IndexType vert_iloc, vert_jloc, vert_kloc, vert_dirn;
     RatioType vert_rato;
     IndexType trngl;
+    IndexType trngl_iloc, trngl_jloc, trngl_kloc;
+    RatioType trngl_area;
 
     static const int XEDGE=1, YEDGE=2, ZEDGE=3;
 
@@ -49,6 +51,7 @@ class Tricot {
     /* ---------------------------------------------------------------------- */
     Tricot(ScalarFieldType FI, double isolevel) : num_vertices(0), num_triangles(0) {
       Triangulate(FI, isolevel);
+      ComputeArea();
     }
     /* ---------------------------------------------------------------------- */
     void Triangulate(ScalarFieldType FI, double isolevel) {
@@ -59,9 +62,9 @@ class Tricot {
       Gossamer<double, NX, NY, NZ, 0, 1, 0, 1, 0, 1>::fill_ghost(FI, F);
 
       int MX=NX+1, MY=NY+1, MZ=NZ+1;
-      if(cartcomm.x.rank()==cartcomm.x.size()-1) MX=NX;
-      if(cartcomm.y.rank()==cartcomm.y.size()-1) MY=NY;
-      if(cartcomm.z.rank()==cartcomm.z.size()-1) MZ=NZ;
+      if(!param.getbool("periodic_x") && cartcomm.x.rank()==cartcomm.x.size()-1) MX=NX;
+      if(!param.getbool("periodic_y") && cartcomm.y.rank()==cartcomm.y.size()-1) MY=NY;
+      if(!param.getbool("periodic_z") && cartcomm.z.rank()==cartcomm.z.size()-1) MZ=NZ;
       assert(MX<=KX && MY<=KY && MZ<=KZ);
 
       std::vector<int> tT=triTable();
@@ -203,8 +206,10 @@ class Tricot {
           upd+=tSwp(n);
       } );
 
-      IndexType locl_trngl=trngl=IndexType("trngl", num_triangles*3);
-
+      IndexType locl_trngl=trngl     =IndexType("trngl"     , num_triangles*3);
+                locl_iloc =trngl_iloc=IndexType("trngl_iloc", num_triangles  );
+                locl_jloc =trngl_jloc=IndexType("trngl_jloc", num_triangles  );
+                locl_kloc =trngl_kloc=IndexType("trngl_kloc", num_triangles  );
       Kokkos::parallel_for(NG, KOKKOS_LAMBDA(const size_t& n) {
           int      i,j,k;
           TUP::tie(i,j,k) = Inego<KX,KY,KZ>(n);
@@ -226,7 +231,53 @@ class Tricot {
             for(int m=0; m<3*triCount(nCub(n)); m++){
               locl_trngl(nTrg(n)*3+m)=e[triTable(nCub(n)*16+m)];
             }
+            for(int m=0; m<  triCount(nCub(n)); m++){
+              locl_iloc(nTrg(n)  +m)=i;
+              locl_jloc(nTrg(n)  +m)=j;
+              locl_kloc(nTrg(n)  +m)=k;
+            }
           }
+      } );
+    }
+
+    /* ---------------------------------------------------------------------- */
+    void ComputeArea() {
+      double delx=param.present("delx") ? param.getfloat("delx") : 1.0;
+      double dely=param.present("dely") ? param.getfloat("dely") : 1.0;
+      double delz=param.present("delz") ? param.getfloat("delz") : 1.0;
+      trngl_area=RatioType("trngl_area", num_triangles);
+      if(num_vertices==0) return;
+      IndexType locl_iloc=vert_iloc;
+      IndexType locl_jloc=vert_jloc;
+      IndexType locl_kloc=vert_kloc;
+      IndexType locl_dirn=vert_dirn;
+      RatioType locl_rato=vert_rato;
+      RatioType locl_area=trngl_area;
+      Kokkos::parallel_for(num_triangles, KOKKOS_LAMBDA(const size_t &n) {
+        double xv[3], yv[3], zv[3];
+        for(int m=0; m<3; m++) {
+          int v=trngl(n*3+m);
+          xv[m]=locl_iloc(v);
+          yv[m]=locl_jloc(v);
+          zv[m]=locl_kloc(v);
+          if(locl_dirn(v)==XEDGE) xv[m] += (1.0-locl_rato(v));
+          if(locl_dirn(v)==YEDGE) yv[m] += (1.0-locl_rato(v));
+          if(locl_dirn(v)==ZEDGE) zv[m] += (1.0-locl_rato(v));
+        }
+
+        double ax = (xv[1] - xv[0])*delx;
+        double ay = (yv[1] - yv[0])*dely;
+        double az = (zv[1] - zv[0])*delz;
+
+        double bx = (xv[2] - xv[0])*delx;
+        double by = (yv[2] - yv[0])*dely;
+        double bz = (zv[2] - zv[0])*delz;
+
+        double cx = ay*bz - az*by;
+        double cy = az*bx - ax*bz;
+        double cz = ax*by - ay*bx;
+
+        locl_area(n) = sqrt(cx*cx+cy*cy+cz*cz)/2.0;
       } );
     }
 
@@ -266,6 +317,33 @@ class Tricot {
       } );
       return FV;
     }
+
+    /* ---------------------------------------------------------------------- */
+    ScalarFieldType ComputeSurfaceAverage() {
+      ScalarFieldType FI("FI", NX*NY*NZ);
+      Kokkos::parallel_for(NX*NY*NZ, KOKKOS_LAMBDA(const size_t &n) { FI(n)=1.0; } );
+      return ComputeSurfaceAverage(FI);
+    }
+
+    /* ---------------------------------------------------------------------- */
+    ScalarFieldType ComputeSurfaceAverage(ScalarFieldType FI) {
+      ScalarVertexType FV=InterpolateVariable(FI);
+      ScalarFieldType S("S", NX*NY*NZ);
+      Kokkos::View<double *, Kokkos::MemoryTraits<Kokkos::Atomic>> S_a=S;
+      IndexType locl_iloc=trngl_iloc;
+      IndexType locl_jloc=trngl_jloc;
+      IndexType locl_kloc=trngl_kloc;
+      RatioType locl_area=trngl_area;
+      Kokkos::parallel_for(num_triangles, KOKKOS_LAMBDA(const size_t &n) {
+        int i=locl_iloc(n);
+        int j=locl_jloc(n);
+        int k=locl_kloc(n);
+        size_t n0 = Inego<NX,NY,NZ>(i, j, k);
+        double f1=locl_area(n);
+        S_a(n0)+=locl_area(n)*(FV(trngl(n*3+0))+FV(trngl(n*3+1))+FV(trngl(n*3+2)))/3.0;
+      } );
+      return S;
+    };
 
     /* ---------------------------------------------------------------------- */
     /* ---------------------------------------------------------------------- */
