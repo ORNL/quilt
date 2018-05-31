@@ -18,7 +18,7 @@ Greige grid;
 
 int main(int argc, char *argv[]){
   boost::mpi::environment env(argc, argv);
-  Kokkos::initialize();
+  Kokkos::ScopeGuard KokkosScopeGuard;
   if(globalcomm.rank()==0) Kokkos::DefaultExecutionSpace::print_configuration(std::cout);
 
   param.set("px", std::to_string(px));
@@ -122,7 +122,6 @@ int main(int argc, char *argv[]){
   if(globalcomm.rank()==0)
       WriteBOVforScalarinSingleFile("ScorzaliteD.bov", NX, NY, NZ, "ScorzaliteD.dat", "D");
 
-  Kokkos::finalize();
   return(0);
 }
 

@@ -15,7 +15,7 @@ const int GXL=1, GXR=6, GYL=5, GYR=2, GZL=3, GZR=4;
 
 int main(int argc, char *argv[]){
   boost::mpi::environment env(argc, argv);
-  Kokkos::initialize();
+  Kokkos::ScopeGuard KokkosScopeGuard;
   param.set("px", std::to_string(px));
   param.set("py", std::to_string(py));
   param.set("pz", std::to_string(pz));
@@ -42,8 +42,6 @@ int main(int argc, char *argv[]){
 
   double *Fa=new double[NPG];
   Yarn::ScalarFieldToFortranArray (NPG, Fa, FG);
-
-  Kokkos::finalize();
 
   Pique<double> Fq(Fa, NXG, NYG, NZG, 1, -GXL, -GYL, -GZL, 0);
    double xl=grid.x(cartcomm.x.size()*NX)-grid.x(0);

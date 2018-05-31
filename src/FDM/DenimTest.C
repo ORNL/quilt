@@ -113,6 +113,7 @@ struct calcerror {
 int main(int argc, char *argv[]){
 
   boost::mpi::environment env(argc, argv);
+  Kokkos::ScopeGuard KokkosScopeGuard;
   double permerr;
 
   po::options_description desc("Allowed options");
@@ -145,8 +146,6 @@ int main(int argc, char *argv[]){
   if(std::abs(my-std::round(my))>1e-8) param.set("periodic_y", "false");
   if(std::abs(mz-std::round(mz))>1e-8) param.set("periodic_z", "false");
   cartcomm=Corduroy(globalcomm, px, py, pz); 
-  
-  Kokkos::initialize();
   
   size_type NG=NX*NY*NZ; 
 
@@ -210,7 +209,6 @@ int main(int argc, char *argv[]){
   Kokkos::parallel_reduce(NG, calcerror(dfx), maxerrx);
   Kokkos::parallel_reduce(NG, calcerror(dfy), maxerry);
   Kokkos::parallel_reduce(NG, calcerror(dfz), maxerrz);
-  Kokkos::finalize();
 
   maxerrx=boost::mpi::all_reduce(globalcomm, maxerrx, boost::mpi::maximum<double>());
   maxerry=boost::mpi::all_reduce(globalcomm, maxerry, boost::mpi::maximum<double>());

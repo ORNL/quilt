@@ -16,7 +16,7 @@ Greige grid;
 
 int main(int argc, char *argv[]){
   boost::mpi::environment env(argc, argv);
-  Kokkos::initialize();
+  Kokkos::ScopeGuard KokkosScopeGuard;
 
   param.set("px", std::to_string(px));
   param.set("py", std::to_string(py));
@@ -63,7 +63,6 @@ int main(int argc, char *argv[]){
   err=sqrt(err/cnt);
 
   if(globalcomm.rank()==0) printf("L2 err is %12.7e\n", err);
-  Kokkos::finalize();
   if(err>1e-10) return(1);
   return(0);
 }

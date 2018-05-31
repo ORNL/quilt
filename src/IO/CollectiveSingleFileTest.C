@@ -12,7 +12,7 @@ Greige grid;
 
 int main(int argc, char *argv[]){
   boost::mpi::environment env(argc, argv);
-  Kokkos::initialize();
+  Kokkos::ScopeGuard KokkosScopeGuard;
 
   {
   int NX=72, NY=48, NZ=28;
@@ -86,6 +86,5 @@ int main(int argc, char *argv[]){
       WriteBOVforScalarinSingleFile ("../data/EllipsoidG.bov", NX, NY, NZ, "EllipsoidG.dat", "G");
   }
 
-  Kokkos::finalize();
   return(0);
 }

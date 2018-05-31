@@ -26,6 +26,7 @@ Greige grid;
 
 int main(int argc, char *argv[]){
   boost::mpi::environment env(argc, argv);
+  Kokkos::ScopeGuard KokkosScopeGuard;
 
   param.set("px", std::to_string(px));
   param.set("py", std::to_string(py));
@@ -40,8 +41,6 @@ int main(int argc, char *argv[]){
   double delx=param.getfloat("delx");
   double dely=param.getfloat("dely");
   double delz=param.getfloat("delz");
-
-  Kokkos::initialize();
 
   size_t NP=NX*NY*NZ;
   cartcomm=Corduroy(globalcomm, px, py, pz);
@@ -71,7 +70,6 @@ int main(int argc, char *argv[]){
   double err=std::fabs(Atot-Aact)/Aact;
   if(globalcomm.rank()==0) printf("Area  = %10.6e\tActual= %10.6e\tError = %10.6e\n",Atot, Aact, err);
 
-  Kokkos::finalize();
   if (err<1e-3) return (0);
   return(1);
 }

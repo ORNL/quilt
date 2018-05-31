@@ -26,6 +26,7 @@ Greige grid;
 
 int main(int argc, char *argv[]){
   boost::mpi::environment env(argc, argv);
+  Kokkos::ScopeGuard KokkosScopeGuard;
 
   param.set("px", std::to_string(px));
   param.set("py", std::to_string(py));
@@ -40,8 +41,6 @@ int main(int argc, char *argv[]){
   double delx=param.getfloat("delx");
   double dely=param.getfloat("dely");
   double delz=param.getfloat("delz");
-
-  Kokkos::initialize();
 
   size_t NP=NX*NY*NZ;
   cartcomm=Corduroy(globalcomm, px, py, pz);
@@ -90,7 +89,6 @@ int main(int argc, char *argv[]){
   boost::archive::xml_oarchive oa(ofs);
   oa & boost::serialization::make_nvp("Vx", Vxg);
 
-  Kokkos::finalize();
   if (err<1e-3) return (0);
   return(1);
 }

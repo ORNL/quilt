@@ -41,7 +41,7 @@ class DustTest {
 };
 
 int main(int argc, char *argv[]){
-  Kokkos::initialize();
+  Kokkos::ScopeGuard KokkosScopeGuard;
 
   double pi=4.0*atan(1.0);
   const size_t NG=(NX+1+2*NH)*(NY+1+2*NH)*(NZ+1+2*NH);
@@ -79,6 +79,5 @@ int main(int argc, char *argv[]){
   printf("NH NY NX NZ are %1d %4d %4d %4d\n", NH, NX, NY, NZ);
   printf("L2 norm error is %12.5e\n", err);
 
-  Kokkos::finalize();
   return(0);
 }
