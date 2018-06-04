@@ -28,6 +28,7 @@ double last_checkpoint_simtime=0.0;
 /* ---------------------------------------------------------------------- */
 int main(int argc, char *argv[]){
   boost::mpi::environment env(argc, argv);
+  Kokkos::ScopeGuard KokkosScopeGuard;
 
   int opt; std::string bovinitfile, inputfile;
   while ((opt = getopt(argc, argv, "i:b:")) != -1) {
@@ -68,7 +69,6 @@ int main(int argc, char *argv[]){
     std::cout << "Grid spacing in um   ("               << dx << "," << dy << "," << dz << ") \n";
   };
 
-  Kokkos::initialize();
   if(globalcomm.rank()==0) Kokkos::DefaultExecutionSpace::print_configuration(std::cout);
 
   /* ---------------------------------------------------------------------- */
@@ -99,7 +99,5 @@ int main(int argc, char *argv[]){
   if(globalcomm.rank()==0)
       WriteBOVforScalarinSingleFile("./data/P.bov", NX, NY, NZ, "P.dat", "P");
 
-  /* ---------------------------------------------------------------------- */
-  Kokkos::finalize();
 }
 
