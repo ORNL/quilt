@@ -23,7 +23,7 @@ add_test(BurlapTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 8 ${MPIEXEC_PREFLAGS} Bur
 
 add_executable(LegranditeTest LegranditeTest.C)
 target_link_libraries(LegranditeTest ${LIBRARIESLIST})
-add_test(LegranditeTest LegranditeTest)
+add_test(LegranditeTest ${SERIALEXEC} ${SERIALEXEC_PREFLAGS} LegranditeTest)
 
 add_executable(ScorzaliteTest ScorzaliteTest.C)
 target_link_libraries(ScorzaliteTest Init CollectiveSingleFile ${LIBRARIESLIST})
