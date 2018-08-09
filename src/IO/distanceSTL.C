@@ -85,35 +85,61 @@ int main(int argc, char *argv[]){
   const double atol=1.e-3;
   const double dtol=1.e-3;
   const double dinf=10.0*delx;
-  double x0=grid.x(cartcomm.x.rank()*NX+0   )-dinf;
-  double y0=grid.y(cartcomm.y.rank()*NY+0   )-dinf;
-  double z0=grid.z(cartcomm.z.rank()*NZ+0   )-dinf;
-  double xL=grid.x(cartcomm.x.rank()*NX+NX-1)+dinf;
-  double yL=grid.y(cartcomm.y.rank()*NY+NY-1)+dinf;
-  double zL=grid.z(cartcomm.z.rank()*NZ+NZ-1)+dinf;
 
   if(globalcomm.rank()==0) {
     printf("Brick expanded bounds are [xmin, xmax]= % 12.9e % 12.9e\n", grid.x(0), grid.x(NX*px-1));
     printf("Mesh resolutions: del[xyz] = %12.9e %12.9e %12.9e\n", delx, dely, delz);
   }
 
-  double *Da=new double[NX*NY*NZ];
-  Pique<double> Dq(Da, NX, NY, NZ);
+  /* ---------------------------------------------------------------------- */
+  {
+  double dlen=std::max(NX*delx, std::max(NY*dely, NZ*delz));
+  triangles=Steel(triangles, dlen);
+  size_t tmin=boost::mpi::all_reduce(globalcomm, triangles.size(), boost::mpi::minimum<size_t>());
+  size_t tmax=boost::mpi::all_reduce(globalcomm, triangles.size(), boost::mpi::maximum<size_t>());
+  if(globalcomm.rank()==0) printf("After refine 1, triangles min max count: %zu %zu\n", tmin, tmax);
+  }
 
+  /* ---------------------------------------------------------------------- */
+  {
   //Remove triangles that are too far from this domain
+  double x0=grid.x(cartcomm.x.rank()*NX+0   )-dinf;
+  double y0=grid.y(cartcomm.y.rank()*NY+0   )-dinf;
+  double z0=grid.z(cartcomm.z.rank()*NZ+0   )-dinf;
+  double xL=grid.x(cartcomm.x.rank()*NX+NX-1)+dinf;
+  double yL=grid.y(cartcomm.y.rank()*NY+NY-1)+dinf;
+  double zL=grid.z(cartcomm.z.rank()*NZ+NZ-1)+dinf;
   auto removeTriangles = [&] (const tri3 oneT) -> bool {
+    //Any one vertex is within domain
     for(int m=0; m<3; m++) {
       vec3d V=oneT.vertex[m];
       if( V[0]>x0 && V[0]<xL && V[1]>y0 && V[1]<yL && V[2]>z0 && V[2]<zL ) return(false);
     }
+    // Centroid is within domain
+      vec3d V=oneT.centroid;
+      if( V[0]>x0 && V[0]<xL && V[1]>y0 && V[1]<yL && V[2]>z0 && V[2]<zL ) return(false);
     return(true);
   };
-
   triangles.erase(std::remove_if(triangles.begin(), triangles.end(), removeTriangles), triangles.end());
   size_t tmin=boost::mpi::all_reduce(globalcomm, triangles.size(), boost::mpi::minimum<size_t>());
   size_t tmax=boost::mpi::all_reduce(globalcomm, triangles.size(), boost::mpi::maximum<size_t>());
-  if(globalcomm.rank()==0) printf("After pruning, triangles min max count: %zu %zu\n", tmin, tmax);
+  if(globalcomm.rank()==0) printf("After  pruning, triangles min max count: %zu %zu\n", tmin, tmax);
+  }
+
+  /* ---------------------------------------------------------------------- */
+  {
+  triangles=Steel(triangles, 1.5*dinf);
+  size_t tmin=boost::mpi::all_reduce(globalcomm, triangles.size(), boost::mpi::minimum<size_t>());
+  size_t tmax=boost::mpi::all_reduce(globalcomm, triangles.size(), boost::mpi::maximum<size_t>());
+  if(globalcomm.rank()==0) printf("After refine 2, triangles min max count: %zu %zu\n", tmin, tmax);
+  }
+
+  /* ---------------------------------------------------------------------- */
+
+  double *Da=new double[NX*NY*NZ];
+  Pique<double> Dq(Da, NX, NY, NZ);
   if(globalcomm.rank()==0) printf("%s percent complete: % 3.2f %%\n", Utils::now().c_str(), 100.0*(0.0)/NZ);
+
   for(int k=0; k<NZ; k++){
     for(int j=0; j<NY; j++){
       for(int i=0; i<NX; i++){

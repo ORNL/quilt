@@ -27,9 +27,13 @@ struct tri3{
 };
 
 class Steel : public std::vector<tri3> {
+  private:
+    void addTriangle(vec3d v[3], vec3d n);
+    void addTriangle(vec3d v[3], vec3d n, double d);
   public:
     Steel() = default;
     Steel(std::string stlfile);
+    Steel(const Steel S, double d);
     friend class boost::serialization::access;
     template<class Archive>
     void serialize(Archive & ar, const unsigned int version) {
