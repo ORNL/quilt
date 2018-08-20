@@ -22,6 +22,9 @@ int main(int argc, char *argv[]){
     }
   }
 
+  if(silofilename.empty()) return(1);
+  if( stlfilename.empty()) stlfilename=boost::filesystem::path(silofilename).stem().string()+".stl";
+
   uint32_t nTriangles=0;
   DBfile *silofile=DBOpen(silofilename.c_str(), DB_UNKNOWN, DB_READ);
   DBtoc  *silotoc =DBGetToc(silofile);
@@ -35,6 +38,7 @@ int main(int argc, char *argv[]){
   }
 
   printf("nTriangles is: %6d\n", nTriangles);
+  if(!nTriangles) return(0);
   std::ofstream stlfile(stlfilename.c_str(), std::ios::binary);
   char header[80];
   std::strncpy(header, ("ConvertSilo2STL "+boost::filesystem::path(silofilename).filename().string()).c_str(), 79);
