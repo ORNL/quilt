@@ -13,3 +13,8 @@ if(EIGEN3_FOUND)
                 -i ${PROJECT_EXAMPLE_DIR}/inputs/distanceSTL.txt -s ${PROJECT_EXAMPLE_DIR}/inputs/plain.stl)
 ENDIF()
 
+add_executable(ConvertSilo2STL ConvertSilo2STL.C)
+target_link_libraries(ConvertSilo2STL ${LIBRARIESLIST})
+add_test(ConvertSilo2STLTest ${SERIALEXEC} ${SERIALEXEC_PREFLAGS} ConvertSilo2STL
+                -i ${PROJECT_EXAMPLE_DIR}/silo/Tricot_silodir/Tricot000000.silo -s Tricot000000.stl)
+
