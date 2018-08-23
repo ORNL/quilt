@@ -141,6 +141,7 @@ int main(int argc, char *argv[]){
   if(globalcomm.rank()==0) printf("%s percent complete: % 3.2f %%\n", Utils::now().c_str(), 100.0*(0.0)/NZ);
 
   for(int k=0; k<NZ; k++){
+    #pragma omp parallel for collapse(2)
     for(int j=0; j<NY; j++){
       for(int i=0; i<NX; i++){
         vec3d P ( grid.x(cartcomm.x.rank()*NX+i),
