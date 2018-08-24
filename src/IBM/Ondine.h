@@ -24,7 +24,7 @@ class Ondine {
     }
 
     /* ---------------------------------------------------------------------- */
-    static void apply_ibc (ScalarFieldType P, ScalarFieldType D, ScalarFieldType dfdn, bool Psurf=false) {
+    static void apply_ibc (ScalarFieldType P, ScalarFieldType D, ScalarFieldType dfdn) {
       double delx=param.getfloat("delx");
       double dely=param.getfloat("dely");
       double delz=param.getfloat("delz");
@@ -60,15 +60,11 @@ class Ondine {
               double wt = std::fabs(DG(nn))/(d+1e-12*delx);
               temp_n+= wt * ( PG(nn)-dfdn(n)*std::fabs(DG(nn)) ) ;
               temp_d+= wt;
-              if(Psurf) {
-                P(n) = temp_n/temp_d;
-              } else {
-                P(n) = temp_n/temp_d - dfdn(n)*std::fabs(D(n))  ;
-              };
             }
           }
           }
           }
+          P(n) = temp_n/temp_d - dfdn(n)*std::fabs(D(n))  ;
       } } );
     }
     /* ---------------------------------------------------------------------- */

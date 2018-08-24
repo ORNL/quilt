@@ -53,11 +53,11 @@ class Draugr {
               double wt = std::fabs(DG(nn))/(d+1e-12*delx);
               temp_n+= wt * (value - PG(nn))/(std::fabs(DG(nn))+1e-12*delx) ;
               temp_d+= wt;
-              P(n) = value + std::fabs(D(n))*temp_n/temp_d ;
             }
           }
           }
           }
+          P(n) = value + std::fabs(D(n))*temp_n/temp_d ;
       } } );
     }
     /* ---------------------------------------------------------------------- */
