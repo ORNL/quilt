@@ -103,3 +103,11 @@ target_link_libraries(Grow CollectiveSingleFile Limestone ${LIBRARIESLIST})
 
 add_executable(Diffuse Diffuse.C)
 target_link_libraries(Diffuse CollectiveSingleFile Limestone ${LIBRARIESLIST})
+
+add_executable(ChoppTest ChoppTest.C)
+target_link_libraries(ChoppTest Init Limestone ${LIBRARIESLIST})
+add_test(ChoppTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 4 ${MPIEXEC_PREFLAGS} ChoppTest)
+
+add_executable(calcArea calcArea.C)
+target_link_libraries(calcArea Init Limestone ${LIBRARIESLIST})
+add_test(calcArea ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 4 ${MPIEXEC_PREFLAGS} calcArea -i)
