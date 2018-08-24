@@ -18,6 +18,9 @@ class Hopsack {
     typedef typename Yarn::VectorFieldType           VectorFieldType; 
     typedef typename Yarn::StridedScalarFieldType    Field1DVarType;
 
+  public:
+
+    /* ------------------- Functions required for d2fdn2 ----------------------------------- */
     static void get_dF(ScalarFieldType f, ScalarFieldType df, const double scale, const int p) {
         assert(!(p<0 || p>2));
         if(p==0) Denim<NX,NY,NZ,Upwind1P>::denimx(f,df,scale);
@@ -74,15 +77,35 @@ class Hopsack {
         ddf(n)*=df(n)*df(n);
       } );
     } ;
+    /* ------------------------------------------------------------------------------------- */
+    /* ------------------------------------------------------------------------------------- */
 
-  public:
-    static void d2fdn2(ScalarFieldType f, ScalarFieldType ddf, const double scale[3]) {
+    
+    /* ------------------------------------- Hessian --------------------------------------- */
+    static void d2fdn2(ScalarFieldType f, ScalarFieldType ddf) {
+      const double delx = param.getfloat("delx");
+      const double dely = param.getfloat("dely");
+      const double delz = param.getfloat("delz");
+
+      const double scale[3]={ 1./delx, 1./dely, 1./delz };
       Yarn::TensorFieldType T("T", NX*NY*NZ, 3,3);
       Kokkos::parallel_for(NI, KOKKOS_LAMBDA(const size_t n) { ddf(n)=0.0; } );
       Field1DVarType T1[3][3] = {
-        {Kokkos::subview(T,Kokkos::ALL(),0,0),Kokkos::subview(T,Kokkos::ALL(),0,1),Kokkos::subview(T,Kokkos::ALL(),0,2)},
-        {Kokkos::subview(T,Kokkos::ALL(),1,0),Kokkos::subview(T,Kokkos::ALL(),1,1),Kokkos::subview(T,Kokkos::ALL(),1,2)},
-        {Kokkos::subview(T,Kokkos::ALL(),2,0),Kokkos::subview(T,Kokkos::ALL(),2,1),Kokkos::subview(T,Kokkos::ALL(),2,2)}
+        { 
+          Kokkos::subview(T,Kokkos::ALL(),0,0),
+          Kokkos::subview(T,Kokkos::ALL(),0,1),
+          Kokkos::subview(T,Kokkos::ALL(),0,2)
+        },
+        { 
+          Kokkos::subview(T,Kokkos::ALL(),1,0),
+          Kokkos::subview(T,Kokkos::ALL(),1,1),
+          Kokkos::subview(T,Kokkos::ALL(),1,2)
+        },
+        { 
+          Kokkos::subview(T,Kokkos::ALL(),2,0),
+          Kokkos::subview(T,Kokkos::ALL(),2,1),
+          Kokkos::subview(T,Kokkos::ALL(),2,2)
+        }
       };
       for(int a=0; a<3; a++) {
         for(int b=0; b<3; b++) {
@@ -94,5 +117,7 @@ class Hopsack {
         }
       }
     } ;
+    /* ------------------------------------------------------------------------------------- */
+    /* ------------------------------------------------------------------------------------- */
 };
 #endif
