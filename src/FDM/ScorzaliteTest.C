@@ -71,11 +71,11 @@ int main(int argc, char *argv[]){
   } );
 
   Draugr<NX,NY,NZ>::apply_ibc(P,Di,Pi);
-  Ondine<NX,NY,NZ>::apply_ibc(P,Do,dfdn,true);
+  Ondine<NX,NY,NZ>::apply_ibc(P,Do);
   Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) {
       if(Do(n)<0.0 && BB(n)) dfdn(n)=Ko*std::pow(P(n),1.5);
   } );
-  Ondine<NX,NY,NZ>::apply_ibc(P,Do,dfdn,false);
+  Ondine<NX,NY,NZ>::apply_ibc(P,Do,dfdn);
 
   int niter=0, nupdt=0;
   double dtol=1e-5;
@@ -85,11 +85,11 @@ int main(int argc, char *argv[]){
     Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) { Pold(n) = P(n); } );
     Scorzalite<NX,NY,NZ>::advance(P);
     Draugr<NX,NY,NZ>::apply_ibc(P,Di,Pi);
-    Ondine<NX,NY,NZ>::apply_ibc(P,Do,dfdn,true);
+    Ondine<NX,NY,NZ>::apply_ibc(P,Do);
     Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) {
         if(Do(n)<0.0 && BB(n)) dfdn(n)=Ko*std::pow(P(n),1.5);
     } );
-    Ondine<NX,NY,NZ>::apply_ibc(P,Do,dfdn,false);
+    Ondine<NX,NY,NZ>::apply_ibc(P,Do,dfdn);
 
     Kokkos::parallel_reduce(NP, KOKKOS_LAMBDA (const size_t& n, int& update) {
         if(Do(n)>0.0 && Di(n)>0.0 && (std::fabs(P(n)-Pold(n)) > dtol) ) update++;
