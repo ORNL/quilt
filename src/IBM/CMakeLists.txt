@@ -5,3 +5,7 @@ add_test(DraugrTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 12 ${MPIEXEC_PREFLAGS} Dr
 add_executable(OndineTest OndineTest.C)
 target_link_libraries(OndineTest Init CollectiveSingleFile ${LIBRARIESLIST})
 add_test(OndineTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 12 ${MPIEXEC_PREFLAGS} OndineTest)
+
+add_executable(ShaydeTest ShaydeTest.C)
+target_link_libraries(ShaydeTest Init CollectiveSingleFile ${LIBRARIESLIST})
+add_test(ShaydeTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 12 ${MPIEXEC_PREFLAGS} ShaydeTest)
