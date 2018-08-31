@@ -18,8 +18,7 @@ class Hopsack {
     typedef typename Yarn::VectorFieldType           VectorFieldType; 
     typedef typename Yarn::StridedScalarFieldType    Field1DVarType;
 
-  public:
-
+  private:
     /* ------------------- Functions required for d2fdn2 ----------------------------------- */
     static void get_dF(ScalarFieldType f, ScalarFieldType df, const double scale, const int p) {
         assert(!(p<0 || p>2));
@@ -42,6 +41,8 @@ class Hopsack {
         if(p==2) Denim<NX,NY,NZ,Average1M>::denimz(f,df,1.0);
     }
 
+  public:
+    /* ------------------------------------------------------------------------------------- */
     static void cross_derivative(ScalarFieldType f, const int p, const int q, Field1DVarType ddf, const double scale[3]) {
       Yarn::ScalarFieldType F1("F1",NI);
       Yarn::ScalarFieldType F2("F2",NI);
@@ -77,10 +78,7 @@ class Hopsack {
         ddf(n)*=df(n)*df(n);
       } );
     } ;
-    /* ------------------------------------------------------------------------------------- */
-    /* ------------------------------------------------------------------------------------- */
 
-    
     /* ------------------------------------- Hessian --------------------------------------- */
     static void d2fdn2(ScalarFieldType f, ScalarFieldType ddf) {
       const double delx = param.getfloat("delx");
