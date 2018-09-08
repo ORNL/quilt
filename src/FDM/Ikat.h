@@ -5,9 +5,7 @@
 #include "FDM/Gossamer.h"
 #include "GlobalVariables.h"
 #include "FDM/Denim.h"
-#include "FDM/CentDerv2.h"
 #include "FDM/Upwind1.h"
-#include "FDM/Cent2Derv.h"
 #include "FDM/Hopsack.h"
 #include "FDM/ENO2.h"
 
@@ -28,8 +26,6 @@ class Ikat {
 
   public:
     /* ---------------------------------------------------------------------- */
-    // Mark bounding nodes
-    /* ---------------------------------------------------------------------- */
     static void mark_bounding_nodes(ScalarFieldType FI, double isolevel, BoolYNFieldType BI) {
       const size_t NI=(NX  )*(NY  )*(NZ  );
       const size_t NG=(NX+2)*(NY+2)*(NZ+2);
@@ -46,14 +42,10 @@ class Ikat {
         if(FI(n)<isolevel != FG(Inego<NX+2,NY+2,NZ+2,-1,-1,-1>(i  ,j  ,k+1))<isolevel) BI(n)=true  ;
       } );
     }
-    /* ---------------------------------------------------------------------- */
-    /* ---------------------------------------------------------------------- */
 
     /* ---------------------------------------------------------------------- */
-    // Get upwind gradient
-    /* ---------------------------------------------------------------------- */
     KOKKOS_INLINE_FUNCTION
-    static double get_grad(double f, double gn, double gp) {
+    static double get_upwind_grad(double f, double gn, double gp) {
       double gm_mx=std::fmax(gn,0.0);
       double gm_mn=std::fmin(gn,0.0);
       double gp_mx=std::fmax(gp,0.0);
@@ -75,27 +67,20 @@ class Ikat {
       Denim<NX,NY,NZ,LftOp>::denimxyz(FI,GN,scale);
       Denim<NX,NY,NZ,RgtOp>::denimxyz(FI,GP,scale);
       Kokkos::parallel_for(NI, KOKKOS_LAMBDA (const size_t& n) {
-        for(int p=0; p<3; p++) G(n,p)=get_grad(FI(n)-isolevel,GN(n,p),GP(n,p));
+        for(int p=0; p<3; p++) G(n,p)=get_upwind_grad(FI(n)-isolevel,GN(n,p),GP(n,p));
       } );
     }
-    /* ---------------------------------------------------------------------- */
-    /* ---------------------------------------------------------------------- */
 
     /* ---------------------------------------------------------------------- */
-    // Anchor and solve first order
-    /* ---------------------------------------------------------------------- */
     template<template<int,int,int> class LftOp, template<int,int,int> class RgtOp>
-    static void initialize(ScalarFieldType FI, double isolevel, ScalarFieldType DI, double dmax=2e12) {
+    static void initialize(ScalarFieldType FI, double isolevel, ScalarFieldType DI, bool high_order=false) {
       const size_t NI=(NX  )*(NY  )*(NZ  );
       const size_t NG=(NX+2)*(NY+2)*(NZ+2);
       double delx=param.getfloat("delx");
       double dely=param.getfloat("dely");
       double delz=param.getfloat("delz");
       const double scale[3]={1/delx,1/dely,1/delz};
-      bool high_order_reinitialization=false;
-      if(param.present("high_order_reinitialization"))
-        high_order_reinitialization=param.getbool("high_order_reinitialization");
-      double dinf=1e8;
+      double dinf=1e12*delx;
       BoolYNFieldType BI("BI", NI);
       mark_bounding_nodes(FI, isolevel, BI);
       VectorFieldType G("G",NI,3);
@@ -109,17 +94,13 @@ class Ikat {
           // First order anchor
           DI(n) = (FI(n)-isolevel)/MG ;
           // Second order anchor
-          if(high_order_reinitialization && std::fabs(ddf(n)*delx/MG/MG/MG)<0.1)
+          if(high_order && std::fabs(ddf(n)*delx/MG/MG/MG)<0.1)
             DI(n)+= 0.5*DI(n)*DI(n)*ddf(n)/MG/MG/MG ;
         } 
       } );
-      solve_eikonal<Upwind1M, Upwind1P>(FI, isolevel, DI, dmax);
     }
-    /* ---------------------------------------------------------------------- */
-    /* ---------------------------------------------------------------------- */
 
     /* ---------------------------------------------------------------------- */
-    // Solve Eikonal equation
     /* ---------------------------------------------------------------------- */
     KOKKOS_FUNCTION
     static TUP::tuple<double, double, double>
@@ -150,7 +131,7 @@ class Ikat {
       double dely=param.getfloat("dely");
       double delz=param.getfloat("delz");
       const double scale[3]={1/delx,1/dely,1/delz};
-      double dinf=1e8;
+      double dinf=1e12*delx;
       double dtol=1e-6*delx;
       if(dmax<=0.0) dmax=2.0*dinf;
 
@@ -224,13 +205,13 @@ class Ikat {
       } while(nupdt>0 && niter<2000);
       if(globalcomm.rank()==0) printf("Ikat distance computation took %4d iterations\n", niter);
     }
-    /* ---------------------------------------------------------------------- */
 
+    /* ---------------------------------------------------------------------- */
+    // Exists for backward compatability with old first order version
     static void compute_distance(ScalarFieldType FI, double isolevel, ScalarFieldType DI, double dmax=0.0) {
-      initialize<ENO2M, ENO2P>(FI, isolevel, DI, dmax);
+      initialize<ENO2M, ENO2P>(FI, isolevel, DI, false);
+      solve_eikonal<Upwind1M, Upwind1P>(FI, isolevel, DI, dmax);
     }
-    /* ---------------------------------------------------------------------- */
-    /* ---------------------------------------------------------------------- */
 
 };
 #endif
