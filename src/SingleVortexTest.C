@@ -94,8 +94,9 @@ int main(int argc, char *argv[]){
   ShearFieldTest(NX,NY,NZ,F);
   ShearFieldTestVelocity(NX,NY,NZ,V1);
   Kokkos::parallel_for(NP, ShearFieldTestVelocityUpdate(V1,V,simtime));
-  Ikat<NX,NY,NZ>::initialize<ENO2M,ENO2P>(F,0.0,D,15.0*delx);
-  Ikat<NX,NY,NZ>::solve_eikonal<Upwind2M,Upwind2P>(F,0.0,D,10.0*delx);
+  Ikat<NX,NY,NZ>::initialize<ENO2M,ENO2P>         (F, 0.0, D, true     );
+  Ikat<NX,NY,NZ>::solve_eikonal<Upwind1M,Upwind1P>(F, 0.0, D, 15.0*delx);
+  Ikat<NX,NY,NZ>::solve_eikonal<Upwind2M,Upwind2P>(F, 0.0, D, 10.0*delx);
   Kokkos::parallel_for(NX*NY*NZ,KOKKOS_LAMBDA(const size_t& n) { D(n)=F(n); } );
 
 // Find total volume --------------------------------------------------------
@@ -162,8 +163,9 @@ int main(int argc, char *argv[]){
           DP(n) = D(n)+dt*(K1(n)+2.0*K2(n)+2.0*K3(n)+K4(n))/6.0;
         } );
     if (timestepcount%param.getint("reinitializationfrequency")==0) {
-       Ikat<NX,NY,NZ>::initialize<ENO2M,ENO2P>(DP,0.0,D,15.0*delx);
-       Ikat<NX,NY,NZ>::solve_eikonal<Upwind2M,Upwind2P>(DP,0.0,D,10.0*delx);
+       Ikat<NX,NY,NZ>::initialize<ENO2M,ENO2P>         (DP, 0.0, D, true     );
+       Ikat<NX,NY,NZ>::solve_eikonal<Upwind1M,Upwind1P>(DP, 0.0, D, 15.0*delx);
+       Ikat<NX,NY,NZ>::solve_eikonal<Upwind2M,Upwind2P>(DP, 0.0, D, 10.0*delx);
     } else {
        Kokkos::parallel_for(NX*NY*NZ, KOKKOS_LAMBDA(const size_t& n) { D(n)=DP(n); } );
     }

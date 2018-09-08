@@ -33,7 +33,6 @@ int main(int argc, char *argv[]){
   param.set("periodic_x","true");
   param.set("periodic_y","true");
   param.set("periodic_z","true");
-  param.set("high_order_reinitialization","true");
   if(globalcomm.rank()==0) param.print();
 
   int px=param.getint("px");
@@ -61,7 +60,8 @@ int main(int argc, char *argv[]){
 
   const int numReinit=10;
   for(int k=1; k<=numReinit; k++) {
-    Ikat<NX,NY,NZ>::initialize<ENO2M, ENO2P>(F, 0.0, D);
+    Ikat<NX,NY,NZ>::initialize<ENO2M, ENO2P>(F, 0.0, D, true);
+    Ikat<NX,NY,NZ>::solve_eikonal<Upwind1M, Upwind1P>(F, 0.0, D);
     Ikat<NX,NY,NZ>::solve_eikonal<Upwind2M, Upwind2P>(F, 0.0, D);
     Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t n) { F(n)=D(n); } );
   }

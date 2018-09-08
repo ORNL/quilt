@@ -12,4 +12,3 @@ periodic_x                  false
 periodic_y                  false
 periodic_z                  true
 reinitializationfrequency   1
-high_order_reinitialization true
