@@ -75,11 +75,9 @@ class Ikat {
     template<template<int,int,int> class LftOp, template<int,int,int> class RgtOp>
     static void initialize(ScalarFieldType FI, double isolevel, ScalarFieldType DI, bool high_order=false) {
       const size_t NI=(NX  )*(NY  )*(NZ  );
-      const size_t NG=(NX+2)*(NY+2)*(NZ+2);
       double delx=param.getfloat("delx");
       double dely=param.getfloat("dely");
       double delz=param.getfloat("delz");
-      const double scale[3]={1/delx,1/dely,1/delz};
       double dinf=1e12*delx;
       BoolYNFieldType BI("BI", NI);
       mark_bounding_nodes(FI, isolevel, BI);
@@ -126,7 +124,6 @@ class Ikat {
     template<template<int,int,int> class LftOp, template<int,int,int> class RgtOp>
     static void solve_eikonal(ScalarFieldType FI, double isolevel, ScalarFieldType DI, double dmax=0.0) {
       const size_t NI=(NX  )*(NY  )*(NZ  );
-      const size_t NG=(NX+2)*(NY+2)*(NZ+2);
       double delx=param.getfloat("delx");
       double dely=param.getfloat("dely");
       double delz=param.getfloat("delz");
