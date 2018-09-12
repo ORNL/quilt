@@ -59,7 +59,7 @@ class Ondine {
               double dy = N(n,1)*(DG(nn)-DG(ng)) - jn*dely ;
               double dz = N(n,2)*(DG(nn)-DG(ng)) - kn*delz ;
               double d  = sqrt( dx*dx + dy*dy + dz*dz );
-              double wt = std::fabs(DG(nn))/(d+1e-12*delx);
+              double wt = 1.0/(d+1e-12*delx);
               temp_n+= wt * ( PG(nn)-dfdnG(nn)*std::fabs(DG(nn)) ) ;
               temp_d+= wt;
             }
