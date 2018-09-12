@@ -3,6 +3,7 @@
 #include "FDM/Greige.h"
 #include "FDM/Ikat.h"
 #include "init/Sphere.h"
+#include "IBM/Shayde.h"
 #include "IBM/Draugr.h"
 #include "IBM/Ondine.h"
 #include "FDM/Scorzalite.h"
@@ -57,10 +58,12 @@ int main(int argc, char *argv[]){
   auto func = KOKKOS_LAMBDA (double r){ //radius of sphere
     return Pi-Go*ro*ro*(1.0/ri-1.0/r);
   };
-  //Flux is given by dF/dn=Ko*To^1.5
-  double Ko=Go/std::pow(func(ro),1.5);
+  //Flux is given by dF/dn=Ko*To^pwr
+  const double pwr=1.5;
+  double Ko=Go/std::pow(func(ro),pwr);
 
   Yarn::ScalarFieldType P    ("P", NP);
+  Yarn::ScalarFieldType Psrf ("P", NP);
   Yarn::ScalarFieldType Pold ("P", NP);
   Yarn::ScalarFieldType dfdn ("f", NP);
   Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) {
@@ -71,9 +74,9 @@ int main(int argc, char *argv[]){
   } );
 
   Draugr<NX,NY,NZ>::apply_ibc(P,Di,Pi);
-  Ondine<NX,NY,NZ>::apply_ibc(P,Do);
+  Shayde<NX,NY,NZ>::get_surface_value(P,Do,dfdn,Psrf);
   Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) {
-      if(Do(n)<0.0 && BB(n)) dfdn(n)=Ko*std::pow(P(n),1.5);
+      if(BB(n)) dfdn(n)=Ko*std::pow(Psrf(n),pwr);
   } );
   Ondine<NX,NY,NZ>::apply_ibc(P,Do,dfdn);
 
@@ -85,9 +88,9 @@ int main(int argc, char *argv[]){
     Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) { Pold(n) = P(n); } );
     Scorzalite<NX,NY,NZ>::advance(P);
     Draugr<NX,NY,NZ>::apply_ibc(P,Di,Pi);
-    Ondine<NX,NY,NZ>::apply_ibc(P,Do);
+    Shayde<NX,NY,NZ>::get_surface_value(P,Do,dfdn,Psrf);
     Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) {
-        if(Do(n)<0.0 && BB(n)) dfdn(n)=Ko*std::pow(P(n),1.5);
+        if(BB(n)) dfdn(n)=Ko*std::pow(Psrf(n),pwr);
     } );
     Ondine<NX,NY,NZ>::apply_ibc(P,Do,dfdn);
 
