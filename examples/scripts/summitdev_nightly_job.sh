@@ -1,16 +1,15 @@
 #/bin/bash
 #BSUB -P STF006SUMMITDEV
 #BSUB -J qnightly
-#BSUB -o /ccs/home/rsankar/quilt/workspace/nightly.o%J.txt
+#BSUB -o /ccs/home/rsankar/quilt/workspace/summitdev_nightly.o%J.txt
 #BSUB -W 60
 #BSUB -nnodes 1
-#BSUB -alloc_flags gpudefault
-####BSUB -env "all,JOB_FEATURE=gpudefault"
+#BSUB -alloc_flags gpumps
 
 module purge
 module load DefApps
 module unload xalt
-module swap xl gcc/5.4.0
+module swap xl gcc/6.4.0
 module load git
 module load cmake
 #module load hdf5
@@ -24,7 +23,7 @@ bsub -b $NEXTRUNTIME /ccs/home/rsankar/quilt/examples/scripts/summitdev_nightly_
 
 export CTEST_SITE="summitdev.ccs.ornl.gov"
 export   BOOST_DIR=$HOME/mysw/summitdev_gcc540/boost-1.61.0
-export  KOKKOS_DIR=$HOME/mysw/summitdev_gcc540/kokkosCuda9.0.69_62e760f
+export  KOKKOS_DIR=$HOME/mysw/summitdev_gcc640/kokkosCuda9.0.69_d3a9419
 export    SILO_DIR=$HOME/mysw/summitdev_gcc540/silo-4.10.2
 export    HDF5_DIR=$HOME/mysw/summitdev_gcc540/hdf5-1.10.1
 

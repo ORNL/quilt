@@ -1,26 +1,33 @@
 #!/bin/bash
-#PBS -N buildtest
-#PBS -A STF006
+#PBS -N quilt
+#PBS -A CMB132
 #PBS -j oe
-#PBS -o /ccs/home/rsankar/quilt/workspace/$PBS_JOBID.txt
+#PBS -o /ccs/home/rsankar/quilt/workspace/titan_nightly.$PBS_JOBID.txt
 #PBS -q titan
 #PBS -l nodes=2
 #PBS -l walltime=1:00:00
 
-set -x 
-
-date
-source /opt/modules/default/init/bash
-
-module load cmake3/3.2.3
-export CTEST_SITE="titan.ccs.ornl.gov"
-
+source /sw/xk6/environment-modules/3.2.10.3/sles11.3_gnu4.9.0/init/bash
+module list
+module unload xalt
 module swap PrgEnv-pgi PrgEnv-gnu
-module swap gcc gcc/4.9.3
+module swap gcc gcc/6.3.0
+module load cudatoolkit
 module load cray-hdf5
-export   BOOST_DIR=$HOME/mysw/chester_gcc493/boost-1.61.0
-export  KOKKOS_DIR=$HOME/mysw/chester_gcc493/kokkosOMP_9afaa87
-export    SILO_DIR=/sw/xk6/silo/4.8/sles11.1_gnu4.5.3
-ctest -S $HOME/quilt/examples/scripts/cray_nightly_gnu_openmp.cmake -VV
+module load cmake3
+module list
+
+set -x
+echo $PBS_JOBID
+date
+#NEXTRUNTIME=`date --date="tomorrow 3AM" +%m%d%H%M`
+#qsub -a $NEXTRUNTIME /ccs/home/rsankar/quilt/examples/scripts/titan_nightly_job.sh
+
+export CTEST_SITE="titan"
+export CRAY_CUDA_MPS=1
+export   BOOST_DIR=$HOME/mysw/titan_gcc630/boost-1.67.0
+export  KOKKOS_DIR=$HOME/mysw/titan_gcc630/kokkosCuda9.1.85_d3a9419
+export    SILO_DIR=$HOME/mysw/titan_gcc630/silo-4.10.2
+ctest -S $HOME/quilt/examples/scripts/cray_nightly_cuda.cmake -VV
 
 date
