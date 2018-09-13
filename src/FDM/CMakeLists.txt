@@ -28,3 +28,7 @@ add_test(LegranditeTest ${SERIALEXEC} ${SERIALEXEC_PREFLAGS} LegranditeTest)
 add_executable(ScorzaliteTest ScorzaliteTest.C)
 target_link_libraries(ScorzaliteTest Init CollectiveSingleFile ${LIBRARIESLIST})
 add_test(ScorzaliteTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 8 ${MPIEXEC_PREFLAGS} ScorzaliteTest)
+
+add_executable(HopsackTest HopsackTest.C)
+target_link_libraries(HopsackTest Init CollectiveSingleFile ${LIBRARIESLIST})
+add_test(HopsackTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 8 ${MPIEXEC_PREFLAGS} HopsackTest)

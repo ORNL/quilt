@@ -24,17 +24,19 @@ class Ondine {
     }
 
     /* ---------------------------------------------------------------------- */
-    static void apply_ibc (ScalarFieldType P, ScalarFieldType D, ScalarFieldType dfdn, bool Psurf=false) {
+    static void apply_ibc (ScalarFieldType P, ScalarFieldType D, ScalarFieldType dfdn) {
       double delx=param.getfloat("delx");
       double dely=param.getfloat("dely");
       double delz=param.getfloat("delz");
       double scale[3]={1.0/delx, 1.0/dely, 1.0/delz};
       Kokkos::View<bool *> BB("BB", NI);
       Ikat<NX,NY,NZ>::mark_bounding_nodes(D, 0.0, BB);
-      ScalarFieldType DG("DG",NG);
-      ScalarFieldType PG("PG",NG);
-      Gossamer<double,NX,NY,NZ,1,1,1,1,1,1>::fill_ghost(D,DG);
-      Gossamer<double,NX,NY,NZ,1,1,1,1,1,1>::fill_ghost(P,PG);
+      ScalarFieldType    DG(   "DG",NG);
+      ScalarFieldType    PG(   "PG",NG);
+      ScalarFieldType dfdnG("dfdnG",NG);
+      Gossamer<double,NX,NY,NZ,1,1,1,1,1,1>::fill_ghost(   D,   DG);
+      Gossamer<double,NX,NY,NZ,1,1,1,1,1,1>::fill_ghost(   P,   PG);
+      Gossamer<double,NX,NY,NZ,1,1,1,1,1,1>::fill_ghost(dfdn,dfdnG);
 
       VectorFieldType N ("N" ,NI, 3);
       Denim<NX,NY,NZ,CentDerv2>::denimxyz(D, N, scale);
@@ -57,18 +59,14 @@ class Ondine {
               double dy = N(n,1)*(DG(nn)-DG(ng)) - jn*dely ;
               double dz = N(n,2)*(DG(nn)-DG(ng)) - kn*delz ;
               double d  = sqrt( dx*dx + dy*dy + dz*dz );
-              double wt = std::fabs(DG(nn))/(d+1e-12*delx);
-              temp_n+= wt * ( PG(nn)-dfdn(n)*std::fabs(DG(nn)) ) ;
+              double wt = 1.0/(d+1e-12*delx);
+              temp_n+= wt * ( PG(nn)-dfdnG(nn)*std::fabs(DG(nn)) ) ;
               temp_d+= wt;
-              if(Psurf) {
-                P(n) = temp_n/temp_d;
-              } else {
-                P(n) = temp_n/temp_d - dfdn(n)*std::fabs(D(n))  ;
-              };
             }
           }
           }
           }
+          P(n) = temp_n/temp_d - dfdn(n)*std::fabs(D(n))  ;
       } } );
     }
     /* ---------------------------------------------------------------------- */

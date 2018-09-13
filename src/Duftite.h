@@ -4,6 +4,7 @@
 #include "FDM/Yarn.h"
 #include "FDM/Scorzalite.h"
 #include "IBM/Ondine.h"
+#include "IBM/Shayde.h"
 #include "GlobalVariables.h"
 
 template<int NX, int NY, int NZ>
@@ -36,11 +37,12 @@ class Duftite {
           if(rank==size-1 && i==NX-1) P(n)=1.0;
       } );
 
-      Ondine<NX,NY,NZ>::apply_ibc(P,D,dPdn,true);
+      ScalarFieldType Psrf("Psurface", NP);
+      Shayde<NX,NY,NZ>::get_surface_value(P,D,dPdn,Psrf);
       Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) {
-          if(D(n)<0.0 && BB(n)) dPdn(n)=Ko*P(n);
+          if(BB(n)) dPdn(n)=Ko*Psrf(n);
       } );
-      Ondine<NX,NY,NZ>::apply_ibc(P,D,dPdn,false);
+      Ondine<NX,NY,NZ>::apply_ibc(P,D,dPdn);
 
       int niter=0, nupdt=0;
       double dtol=1e-5;
@@ -58,11 +60,12 @@ class Duftite {
             if(rank==0      && i==0   ) P(n)=1.0;
             if(rank==size-1 && i==NX-1) P(n)=1.0;
         } );
-        Ondine<NX,NY,NZ>::apply_ibc(P,D,dPdn,true);
+        ScalarFieldType Psrf("Psurface", NP);
+        Shayde<NX,NY,NZ>::get_surface_value(P,D,dPdn,Psrf);
         Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) {
-            if(D(n)<0.0 && BB(n)) dPdn(n)=Ko*P(n);
+            if(BB(n)) dPdn(n)=Ko*Psrf(n);
         } );
-        Ondine<NX,NY,NZ>::apply_ibc(P,D,dPdn,false);
+        Ondine<NX,NY,NZ>::apply_ibc(P,D,dPdn);
         Kokkos::parallel_reduce(NP, KOKKOS_LAMBDA (const size_t& n, int& update) {
             if(D(n)>0.0 && (std::fabs(P(n)-Pold(n)) > dtol) ) update++;
         }, nupdt);

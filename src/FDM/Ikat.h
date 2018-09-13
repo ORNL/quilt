@@ -4,7 +4,10 @@
 #include "FDM/Yarn.h"
 #include "FDM/Gossamer.h"
 #include "GlobalVariables.h"
-#include "ENOMagGrad.h"
+#include "FDM/Denim.h"
+#include "FDM/Upwind1.h"
+#include "FDM/Hopsack.h"
+#include "FDM/ENO2.h"
 
 #if defined(__CUDACC__)
   #include <thrust/tuple.h>
@@ -20,11 +23,8 @@ class Ikat {
     typedef Yarn::ScalarFieldType ScalarFieldType;
     typedef Yarn::VectorFieldType VectorFieldType;
     typedef Kokkos::View<bool *>  BoolYNFieldType;
-    typedef ENOMagGrad<NX,NY,NZ> MagGrad;
 
   public:
-    /* ---------------------------------------------------------------------- */
-    /* ---------------------------------------------------------------------- */
     /* ---------------------------------------------------------------------- */
     static void mark_bounding_nodes(ScalarFieldType FI, double isolevel, BoolYNFieldType BI) {
       const size_t NI=(NX  )*(NY  )*(NZ  );
@@ -44,89 +44,171 @@ class Ikat {
     }
 
     /* ---------------------------------------------------------------------- */
+    KOKKOS_INLINE_FUNCTION
+    static double get_upwind_grad(double f, double gn, double gp) {
+      double gm_mx=std::fmax(gn,0.0);
+      double gm_mn=std::fmin(gn,0.0);
+      double gp_mx=std::fmax(gp,0.0);
+      double gp_mn=std::fmin(gp,0.0);
+      double p=gm_mx*gm_mx>gp_mn*gp_mn?gm_mx:gp_mn;
+      double m=gp_mx*gp_mx>gm_mn*gm_mn?gp_mx:gm_mn;
+      return f>0.0?p:m;
+    }
+
+    template<template<int,int,int> class LftOp, template<int,int,int> class RgtOp>
+    static void get_upwind_grad(ScalarFieldType FI, const double isolevel, VectorFieldType G) {
+      const size_t NI=NX*NY*NZ;
+      double delx=param.getfloat("delx");
+      double dely=param.getfloat("dely");
+      double delz=param.getfloat("delz");
+      const double scale[3]={1/delx,1/dely,1/delz};
+      VectorFieldType GP("GP",NI,3);
+      VectorFieldType GN("GN",NI,3);
+      Denim<NX,NY,NZ,LftOp>::denimxyz(FI,GN,scale);
+      Denim<NX,NY,NZ,RgtOp>::denimxyz(FI,GP,scale);
+      Kokkos::parallel_for(NI, KOKKOS_LAMBDA (const size_t& n) {
+        for(int p=0; p<3; p++) G(n,p)=get_upwind_grad(FI(n)-isolevel,GN(n,p),GP(n,p));
+      } );
+    }
+
     /* ---------------------------------------------------------------------- */
-    /* ---------------------------------------------------------------------- */
-    static void compute_distance(ScalarFieldType FI, double isolevel, ScalarFieldType DI, double dmax=0.0) {
+    template<template<int,int,int> class LftOp, template<int,int,int> class RgtOp>
+    static void initialize(ScalarFieldType FI, double isolevel, ScalarFieldType DI, bool high_order=false) {
       const size_t NI=(NX  )*(NY  )*(NZ  );
-      const size_t NH=(NX+2)*(NY+2)*(NZ+2);
       double delx=param.getfloat("delx");
       double dely=param.getfloat("dely");
       double delz=param.getfloat("delz");
       double dinf=1e12*delx;
-      double dtol=1e-5*delx;
-      if(dmax<=0.0) dmax=dinf; //if dmax is not specified or negative, use something very large
-
-      assert(FI.dimension_0()==NI);
-      assert(DI.dimension_0()==NI);
-
       BoolYNFieldType BI("BI", NI);
       mark_bounding_nodes(FI, isolevel, BI);
-      {
-      ScalarFieldType mag_grad("mag_grad", NI);
-      MagGrad::calc_mag_grad(FI,mag_grad);
+      VectorFieldType G("G",NI,3);
+      get_upwind_grad<LftOp,RgtOp>(FI,isolevel,G);
+      ScalarFieldType ddf("ddf",NI);
+      Hopsack<NX,NY,NZ>::d2fdn2(FI,ddf);
       Kokkos::parallel_for(NI, KOKKOS_LAMBDA (const size_t& n) {
-        DI(n)=dinf;//rsa perhaps leave the original distance as it is?
+        DI(n)= FI(n)>=isolevel ? dinf : -dinf ;
         if(BI(n)) {
-          DI(n)=std::fabs((FI(n)-isolevel))/mag_grad(n);
-          if(DI(n)>delx) DI(n)=delx; //rsa need a better initialization through Tricot ratio
-        }
+          double MG = sqrt(G(n,0)*G(n,0)+G(n,1)*G(n,1)+G(n,2)*G(n,2));
+          // First order anchor
+          DI(n) = (FI(n)-isolevel)/MG ;
+          // Second order anchor
+          if(high_order && std::fabs(ddf(n)*delx/MG/MG/MG)<0.1)
+            DI(n)+= 0.5*DI(n)*DI(n)*ddf(n)/MG/MG/MG ;
+        } 
       } );
+    }
+
+    /* ---------------------------------------------------------------------- */
+    /* ---------------------------------------------------------------------- */
+    KOKKOS_FUNCTION
+    static TUP::tuple<double, double, double>
+    get_coeffs(int m, const double dnb[3], const double del[3]) {
+      double aa=0.0, bb=0.0, cc=-1.0;
+      for(int i=0; i<m; i++)  {
+        aa+= 1.0              /del[i]/del[i] ;
+        bb+=-2.0       *dnb[i]/del[i]/del[i] ;
+        cc+= 1.0*dnb[i]*dnb[i]/del[i]/del[i] ;
       }
+      return TUP::make_tuple(aa,bb,cc);
+    }
+
+    KOKKOS_FUNCTION
+    static TUP::tuple<double, double, double>
+    form_eikonal( const double d, const double dnb[3], const double del[3] ) {
+      if(std::fabs(dnb[2])<std::fabs(d)) return get_coeffs(3,dnb,del) ;
+      if(std::fabs(dnb[1])<std::fabs(d)) return get_coeffs(2,dnb,del) ;
+      if(std::fabs(dnb[0])<std::fabs(d)) return get_coeffs(1,dnb,del) ;
+      return TUP::make_tuple(1.0,0.0,-d*d) ;
+    }
+
+    template<template<int,int,int> class LftOp, template<int,int,int> class RgtOp>
+    static void solve_eikonal(ScalarFieldType FI, double isolevel, ScalarFieldType DI, double dmax=0.0) {
+      const size_t NI=(NX  )*(NY  )*(NZ  );
+      double delx=param.getfloat("delx");
+      double dely=param.getfloat("dely");
+      double delz=param.getfloat("delz");
+      const double scale[3]={1/delx,1/dely,1/delz};
+      double dinf=1e12*delx;
+      double dtol=1e-6*delx;
+      if(dmax<=0.0) dmax=2.0*dinf;
+
+      // Define upwind1 as monotone
+      bool monotone = false;
+      if(std::is_same<LftOp<NX, NY, NZ>, Upwind1M<NX, NY,NZ>>::value) monotone = true;
+
+      // Mark bounding nodes
+      BoolYNFieldType BI("BI", NI);
+      mark_bounding_nodes(FI, isolevel, BI);
+
+      // To be used for one sided derivatives
+      VectorFieldType GP("GP",NI,3);
+      VectorFieldType GN("GN",NI,3);
+
       int niter=0, nupdt=0;
       do {
         niter++;
-        ScalarFieldType DH("DH", NH);
         ScalarFieldType D2("D2", NI);
-        Gossamer<double, NX, NY, NZ, 1, 1, 1, 1, 1, 1>::fill_ghost(DI, DH, true, dinf);
-        Kokkos::parallel_for(NI, KOKKOS_LAMBDA (const size_t& n) { if(!BI(n)) {
-            int      i, j, k;
-            TUP::tie(i, j, k) =   Inego<NX  , NY  , NZ              >(n            ) ;
-            size_t        mxl =   Inego<NX+2, NY+2, NZ+2, -1, -1, -1>(i-1, j  , k  ) ;
-            size_t        mxr =   Inego<NX+2, NY+2, NZ+2, -1, -1, -1>(i+1, j  , k  ) ;
-            size_t        myl =   Inego<NX+2, NY+2, NZ+2, -1, -1, -1>(i  , j-1, k  ) ;
-            size_t        myr =   Inego<NX+2, NY+2, NZ+2, -1, -1, -1>(i  , j+1, k  ) ;
-            size_t        mzl =   Inego<NX+2, NY+2, NZ+2, -1, -1, -1>(i  , j  , k-1) ;
-            size_t        mzr =   Inego<NX+2, NY+2, NZ+2, -1, -1, -1>(i  , j  , k+1) ;
-            double dnb1, dnb2, dnb3;
-            double del1, del2, del3;
-            if(DH(mxl)<DH(mxr)) { dnb1=DH(mxl); } else { dnb1=DH(mxr); } del1=delx;
-            if(DH(myl)<DH(myr)) { dnb2=DH(myl); } else { dnb2=DH(myr); } del2=dely;
-            if(DH(mzl)<DH(mzr)) { dnb3=DH(mzl); } else { dnb3=DH(mzr); } del3=delz;
-            if(dnb1>dnb2) {std::swap(dnb1, dnb2); std::swap(del1, del2);}
-            if(dnb1>dnb3) {std::swap(dnb1, dnb3); std::swap(del1, del3);}
-            if(dnb2>dnb3) {std::swap(dnb2, dnb3); std::swap(del2, del3);}
-            double aa, bb, cc, dt, newd;
-            aa=     1.0          /del1/del1+1.0          /del2/del2+1.0          /del3/del3;
-            bb=    -2.0*dnb1     /del1/del1-2.0*dnb2     /del2/del2-2.0*dnb3     /del3/del3;
-            cc=-1.0+1.0*dnb1*dnb1/del1/del1+1.0*dnb2*dnb2/del2/del2+1.0*dnb3*dnb3/del3/del3;
-            dt=bb*bb-4.0*aa*cc;
-            if(dt<0 || dnb3>=DI(n)){
-            aa=     1.0          /del1/del1+1.0          /del2/del2;
-            bb=    -2.0*dnb1     /del1/del1-2.0*dnb2     /del2/del2;
-            cc=-1.0+1.0*dnb1*dnb1/del1/del1+1.0*dnb2*dnb2/del2/del2;
-            dt=bb*bb-4.0*aa*cc;
-            }
-            if(dt<0 || dnb2>=DI(n)){
-              newd=dnb1+del1;
+
+        // Get one sided derivatives
+        Denim<NX,NY,NZ,LftOp>::denimxyz(DI,GN,scale);
+        Denim<NX,NY,NZ,RgtOp>::denimxyz(DI,GP,scale);
+
+        Kokkos::parallel_for(NI, KOKKOS_LAMBDA (const size_t& n) {
+          D2(n)=DI(n);
+          if(!BI(n)) {
+            double del[3]={delx, dely, delz}, dnb[3];
+
+            // get nearest neighbour
+            if(DI(n)>isolevel) {
+               dnb[0]= std::fmin( DI(n)-GN(n,0)*delx, DI(n)+GP(n,0)*delx );
+               dnb[1]= std::fmin( DI(n)-GN(n,1)*dely, DI(n)+GP(n,1)*dely );
+               dnb[2]= std::fmin( DI(n)-GN(n,2)*delz, DI(n)+GP(n,2)*delz );
             } else {
-              newd=(-bb+sqrt(dt))/2.0/aa;
+               dnb[0]= std::fmax( DI(n)-GN(n,0)*delx, DI(n)+GP(n,0)*delx );
+               dnb[1]= std::fmax( DI(n)-GN(n,1)*dely, DI(n)+GP(n,1)*dely );
+               dnb[2]= std::fmax( DI(n)-GN(n,2)*delz, DI(n)+GP(n,2)*delz );
             }
-            D2(n)=newd;
-        } } );
-        Kokkos::fence();
-        Kokkos::parallel_reduce(NI, KOKKOS_LAMBDA (const size_t& n, int& update) {
-            if(D2(n)<DI(n)-dtol && !BI(n) ) {
-              DI(n)=D2(n);
-              if(DI(n)<=dmax) update++;
-            };
-        }, nupdt);
-        nupdt=boost::mpi::all_reduce(globalcomm, nupdt, boost::mpi::maximum<int>());
-        // if (globalcomm.rank()==0) printf("Ikat iteration # %3d\n", niter);
-      } while(nupdt>0 && niter<1000);
+
+            // sort ascending
+            if(std::fabs(dnb[0])>std::fabs(dnb[1])) {std::swap(dnb[0], dnb[1]); std::swap(del[0], del[1]);}
+            if(std::fabs(dnb[0])>std::fabs(dnb[2])) {std::swap(dnb[0], dnb[2]); std::swap(del[0], del[2]);}
+            if(std::fabs(dnb[1])>std::fabs(dnb[2])) {std::swap(dnb[1], dnb[2]); std::swap(del[1], del[2]);}
+
+            // Form Eikonal equation
+            double aa, bb, cc;
+            TUP::tie(aa,bb,cc)=form_eikonal(DI(n), dnb, del);
+
+            // Solve Eikonal
+            const double dt=bb*bb-4.0*aa*cc;
+            D2(n) = DI(n)>isolevel ? (-bb+sqrt(dt))/2./aa : (-bb-sqrt(dt))/2./aa ;
+          } 
+        } );
+
+        // Update
+        double w=0.5; if(monotone) w=1.0;
+        Kokkos::parallel_reduce(NI, KOKKOS_LAMBDA(const size_t& n, int &update) {
+          // If monotone, dd is updated value.
+          // dm for upw1 has to be two grid points wider
+          // to accomodate one full upw2 stencil.
+          double dd = monotone ? std::fabs(D2(n)) : std::fabs(DI(n)) ;
+          double dm = monotone ? dmax : dmax - 2.0*delx ;
+          // Count updates
+          if(dd<dm) { // Check if within reinit_band
+            if(std::fabs(D2(n)-DI(n))>=dtol) update++;
+            DI(n)=DI(n)+w*(D2(n)-DI(n));
+          }
+        },nupdt);
+        nupdt=boost::mpi::all_reduce(globalcomm, nupdt, std::plus<int>());
+      } while(nupdt>0 && niter<2000);
       if(globalcomm.rank()==0) printf("Ikat distance computation took %4d iterations\n", niter);
-      Kokkos::parallel_for(NI, KOKKOS_LAMBDA (const size_t& n){ if(FI(n)<isolevel) DI(n)=-DI(n); } );
-      Kokkos::fence();
-      return;
     }
+
+    /* ---------------------------------------------------------------------- */
+    // Exists for backward compatability with old first order version
+    static void compute_distance(ScalarFieldType FI, double isolevel, ScalarFieldType DI, double dmax=0.0) {
+      initialize<ENO2M, ENO2P>(FI, isolevel, DI, false);
+      solve_eikonal<Upwind1M, Upwind1P>(FI, isolevel, DI, dmax);
+    }
+
 };
 #endif

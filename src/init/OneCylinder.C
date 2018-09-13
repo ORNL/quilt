@@ -3,6 +3,14 @@
 #include "FDM/Inego.h"
 
 void initOneCylinder(const size_t NP, const int NX, const int NY, const int NZ, Yarn::ScalarFieldType F) {
+  //double xl=(grid.x(cartcomm.x.size()*NX-1)-grid.x(0));
+  // Center is at origin. Radius is 4/10th the X-domain length.
+  //double rc=0.4 *xl;
+  double rc=10.0;
+  initOneCylinder(NP, NX, NY, NZ, F, rc);
+}
+
+void initOneCylinder(const size_t NP, const int NX, const int NY, const int NZ, Yarn::ScalarFieldType F, double rc) {
   assert(NP==NX*NY*NZ);
 
   double *Fa=new double[NP];
@@ -11,7 +19,7 @@ void initOneCylinder(const size_t NP, const int NX, const int NY, const int NZ, 
   double xl=(grid.x(cartcomm.x.size()*NX-1)-grid.x(0));
   // Center is at origin. Radius is 4/10th the X-domain length.
   //double rc=0.4 *xl;
-  double rc=10.0;
+  //double rc=10.0;
 
   for(int k=0; k<NZ; k++){
     for(int j=0; j<NY; j++){

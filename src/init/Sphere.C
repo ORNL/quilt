@@ -3,14 +3,17 @@
 #include "FDM/Inego.h"
 
 void initSphere(const size_t NP, const int NX, const int NY, const int NZ, Yarn::ScalarFieldType F) {
+  double xl=(grid.x(cartcomm.x.size()*NX-1)-grid.x(0));
+  // Center is at origin. Radius is 4/10th the X-domain length.
+  double rc=0.4 *xl;
+  initSphere(NP, NX, NY, NZ, F, rc);
+}
+
+void initSphere(const size_t NP, const int NX, const int NY, const int NZ, Yarn::ScalarFieldType F, double rc) {
   assert(NP==NX*NY*NZ);
 
   double *Fa=new double[NP];
   Pique<double> Fq(Fa, NX, NY, NZ);
-
-  double xl=(grid.x(cartcomm.x.size()*NX-1)-grid.x(0));
-  // Center is at origin. Radius is 4/10th the X-domain length.
-  double rc=0.4 *xl;
 
   for(int k=0; k<NZ; k++){
     for(int j=0; j<NY; j++){
