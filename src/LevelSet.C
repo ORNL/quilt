@@ -82,7 +82,7 @@ int main(int argc, char *argv[]){
   {
   ScalarFieldType F("F", NP);
   initOneCylinder(NP, NX, NY, NZ, F);
-  Ikat<NX, NY, NZ>::compute_distance(F, 0.0, D, 5.0);
+  Ikat<NX, NY, NZ>::compute_distance(F, 0.0, D, 10.0);
   char timeext[20];
   sprintf(timeext,"%.5E", simtime);
   CollectiveWriteScalartoSingleFile("./data/D-"+std::string(timeext)+".dat", NX, NY, NZ, D);
@@ -129,7 +129,7 @@ int main(int argc, char *argv[]){
     Kokkos::parallel_for(NP, KOKKOS_LAMBDA (const size_t& n) { 
       DP(n) = D(n)+dt*(K1(n)+2.0*K2(n)+2.0*K3(n)+K4(n))/6.0;
     } );
-    Ikat<NX, NY, NZ>::compute_distance(DP, 0.0, D, 5.0);
+    Ikat<NX, NY, NZ>::compute_distance(DP, 0.0, D, 10.0);
     }
     //End RK loop
     simtime+=timestepsize;
