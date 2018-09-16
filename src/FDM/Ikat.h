@@ -112,15 +112,6 @@ class Ikat {
       return TUP::make_tuple(aa,bb,cc);
     }
 
-    KOKKOS_FUNCTION
-    static TUP::tuple<double, double, double>
-    form_eikonal( const double d, const double dnb[3], const double del[3] ) {
-      if(std::fabs(dnb[2])<std::fabs(d)) return get_coeffs(3,dnb,del) ;
-      if(std::fabs(dnb[1])<std::fabs(d)) return get_coeffs(2,dnb,del) ;
-      if(std::fabs(dnb[0])<std::fabs(d)) return get_coeffs(1,dnb,del) ;
-      return TUP::make_tuple(1.0,0.0,-d*d) ;
-    }
-
     template<template<int,int,int> class LftOp, template<int,int,int> class RgtOp>
     static void solve_eikonal(ScalarFieldType FI, double isolevel, ScalarFieldType DI, double dmax=0.0) {
       const size_t NI=(NX  )*(NY  )*(NZ  );
@@ -158,7 +149,7 @@ class Ikat {
           if(!BI(n)) {
             double del[3]={delx, dely, delz}, dnb[3];
 
-            // get nearest neighbour
+            // get nearest neighbor
             if(DI(n)>isolevel) {
                dnb[0]= std::fmin( DI(n)-GN(n,0)*delx, DI(n)+GP(n,0)*delx );
                dnb[1]= std::fmin( DI(n)-GN(n,1)*dely, DI(n)+GP(n,1)*dely );
@@ -176,10 +167,22 @@ class Ikat {
 
             // Form Eikonal equation
             double aa, bb, cc;
-            TUP::tie(aa,bb,cc)=form_eikonal(DI(n), dnb, del);
-
+            double dt;
+            TUP::tie(aa,bb,cc)=get_coeffs(3, dnb, del);
+            dt = bb*bb-4.0*aa*cc;
+            if(std::fabs(dnb[2])>=std::fabs(DI(n)) || dt<0.0) {
+              TUP::tie(aa,bb,cc)=get_coeffs(2, dnb, del);
+              dt = bb*bb-4.0*aa*cc;
+              if(std::fabs(dnb[1])>=std::fabs(DI(n)) || dt<0.0) {
+                TUP::tie(aa,bb,cc)=get_coeffs(1, dnb, del);
+                dt = bb*bb-4.0*aa*cc;
+                if(std::fabs(dnb[0])>=std::fabs(DI(n)) || dt<0.0) {
+                  aa=1.0; bb=-2.0*DI(n); cc=0.0;
+                  dt = 0.0;
+                }
+              }
+            }
             // Solve Eikonal
-            const double dt=bb*bb-4.0*aa*cc;
             D2(n) = DI(n)>isolevel ? (-bb+sqrt(dt))/2./aa : (-bb-sqrt(dt))/2./aa ;
           } 
         } );
