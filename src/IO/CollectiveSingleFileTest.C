@@ -53,8 +53,11 @@ int main(int argc, char *argv[]){
   fprintf(bovfile, "DATA_SIZE: %4d %4d %4d\n", NX*px, NY*py, NZ*pz);
   fprintf(bovfile, "DATA_FORMAT: DOUBLE\n");
   fprintf(bovfile, "VARIABLE: V\n");
-  fprintf(bovfile, "BRICK_ORIGIN: %+5.1f %+5.1f %+5.1f\n", grid.x(0    ),  grid.y(0    ),  grid.z(0    ));
-  fprintf(bovfile, "BRICK_SIZE:   %+5.1f %+5.1f %+5.1f\n", grid.x(NX*px),  grid.y(NY*py),  grid.z(NZ*pz));
+  fprintf(bovfile, "BRICK_ORIGIN: %+12.7e %+12.7e %+12.7e\n", grid.x(0    ),  grid.y(0    ),  grid.z(0    ));
+  fprintf(bovfile, "BRICK_SIZE:   %+12.7e %+12.7e %+12.7e\n",
+      grid.x(NX*px-1)-grid.x(0),
+      grid.y(NY*py-1)-grid.y(0),
+      grid.z(NZ*pz-1)-grid.z(0) );
   fprintf(bovfile, "#BYTE_OFFSET: %zu\n",   NP*px*py*pz*8);
   fprintf(bovfile, "#BYTE_OFFSET: %zu\n", 2*NP*px*py*pz*8);
   fclose(bovfile);
