@@ -47,7 +47,7 @@ int main(int argc, char *argv[]){
   } );
 
   CollectiveWriteVectortoSingleFile("../data/EllipsoidV.dat", NX, NY, NZ, 3, V);
-  {
+  if(globalcomm.rank()==0) {
   FILE * bovfile = fopen("../data/EllipsoidV.bov", "w");
   fprintf(bovfile, "DATA_FILE: EllipsoidV.dat\n");
   fprintf(bovfile, "DATA_SIZE: %4d %4d %4d\n", NX*px, NY*py, NZ*pz);
@@ -87,6 +87,39 @@ int main(int argc, char *argv[]){
   CollectiveWriteScalartoSingleFile ("../data/EllipsoidG.dat", NX, NY, NZ, F);
   if(globalcomm.rank()==0)
       WriteBOVforScalarinSingleFile ("../data/EllipsoidG.bov", NX, NY, NZ, "EllipsoidG.dat", "G");
+  }
+
+const char *xdmf_format= R"GJLX(
+<Xdmf Version="2.2">
+  <Domain>
+      <Grid Name="Grow" GridType="Uniform">
+      <Topology TopologyType="3DCORECTMesh" Dimensions=" 84  96  72"/>
+      <Geometry GeometryType="ORIGIN_DXDYDZ">
+        <DataItem Name="Origin" Dimensions="3" NumberType="Float" Precision="4" Format="XML">
+                        -35.5 -47.5 -41.5
+        </DataItem>
+        <DataItem Name="Spacing" Dimensions="3" NumberType="Float" Precision="4" Format="XML">
+                        +1.0 +1.0 +1.0
+        </DataItem>
+      </Geometry>
+      <Attribute Name="F" AttributeType="Scalar" Center="Node">
+        <DataItem Format="Binary" NumberType="Float" Precision="8" Dimensions=" 84  96  72">EllipsoidF.dat</DataItem>
+      </Attribute>
+      <Attribute Name="G" AttributeType="Scalar" Center="Node">
+        <DataItem Format="Binary" NumberType="Float" Precision="8" Dimensions=" 84  96  72">EllipsoidG.dat</DataItem>
+      </Attribute>
+      <Attribute Name="V" AttributeType="Vector" Center="Node">
+        <DataItem Format="Binary" NumberType="Float" Precision="8" Dimensions=" 84  96  72">EllipsoidV.dat</DataItem>
+      </Attribute>
+    </Grid>
+  </Domain>
+</Xdmf>
+)GJLX";
+
+  if(globalcomm.rank()==0) {
+  FILE * bovfile = fopen("../data/Ellipsoid.xdmf", "w");
+  fprintf(bovfile, xdmf_format);
+  fclose(bovfile);
   }
 
   return(0);
