@@ -8,6 +8,7 @@
 #include "FDM/Upwind1.h"
 #include "FDM/Hopsack.h"
 #include "FDM/ENO2.h"
+#include "FDM/Upwind2.h"
 
 #if defined(__CUDACC__)
   #include <thrust/tuple.h>
@@ -211,6 +212,13 @@ class Ikat {
     static void compute_distance(ScalarFieldType FI, double isolevel, ScalarFieldType DI, double dmax=0.0) {
       initialize<ENO2M, ENO2P>(FI, isolevel, DI, false);
       solve_eikonal<Upwind1M, Upwind1P>(FI, isolevel, DI, dmax);
+    }
+
+    /* ---------------------------------------------------------------------- */
+    static void compute_distance2(ScalarFieldType FI, double isolevel, ScalarFieldType DI, double dmax=0.0) {
+      initialize<ENO2M, ENO2P>(FI, isolevel, DI, true);
+      solve_eikonal<Upwind1M, Upwind1P>(FI, isolevel, DI, dmax);
+      solve_eikonal<Upwind2M, Upwind2P>(FI, isolevel, DI, dmax);
     }
 
 };
