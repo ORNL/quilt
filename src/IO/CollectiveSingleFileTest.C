@@ -1,10 +1,13 @@
 #include <stdio.h>
+#include <boost/property_tree/ptree.hpp>
+#include <boost/property_tree/xml_parser.hpp>
 #include "init/Ellipsoid.h"
 #include "FDM/Yarn.h"
 #include "FDM/Greige.h"
 #include "GlobalVariables.h"
 #include "IO/CollectiveSingleFile.h"
 
+namespace pt = boost::property_tree;
 RunParams param;
 boost::mpi::communicator globalcomm;
 Corduroy cartcomm;
@@ -87,39 +90,85 @@ int main(int argc, char *argv[]){
   CollectiveWriteScalartoSingleFile ("../data/EllipsoidG.dat", NX, NY, NZ, F);
   if(globalcomm.rank()==0)
       WriteBOVforScalarinSingleFile ("../data/EllipsoidG.bov", NX, NY, NZ, "EllipsoidG.dat", "G");
-  }
-
-const char *xdmf_format= R"GJLX(
-<Xdmf Version="2.2">
-  <Domain>
-      <Grid Name="Grow" GridType="Uniform">
-      <Topology TopologyType="3DCORECTMesh" Dimensions=" 84  96  72"/>
-      <Geometry GeometryType="ORIGIN_DXDYDZ">
-        <DataItem Name="Origin" Dimensions="3" NumberType="Float" Precision="4" Format="XML">
-                        -35.5 -47.5 -41.5
-        </DataItem>
-        <DataItem Name="Spacing" Dimensions="3" NumberType="Float" Precision="4" Format="XML">
-                        +1.0 +1.0 +1.0
-        </DataItem>
-      </Geometry>
-      <Attribute Name="F" AttributeType="Scalar" Center="Node">
-        <DataItem Format="Binary" NumberType="Float" Precision="8" Dimensions=" 84  96  72">EllipsoidF.dat</DataItem>
-      </Attribute>
-      <Attribute Name="G" AttributeType="Scalar" Center="Node">
-        <DataItem Format="Binary" NumberType="Float" Precision="8" Dimensions=" 84  96  72">EllipsoidG.dat</DataItem>
-      </Attribute>
-      <Attribute Name="V" AttributeType="Vector" Center="Node">
-        <DataItem Format="Binary" NumberType="Float" Precision="8" Dimensions=" 84  96  72">EllipsoidV.dat</DataItem>
-      </Attribute>
-    </Grid>
-  </Domain>
-</Xdmf>
-)GJLX";
 
   if(globalcomm.rank()==0) {
-  FILE * bovfile = fopen("../data/Ellipsoid.xdmf", "w");
-  fprintf(bovfile, xdmf_format);
-  fclose(bovfile);
+  std::stringstream strbuf;
+
+  pt::ptree TopoNode;
+  strbuf.str("");
+  strbuf<<NZ*pz<<' '<<NY*py<<' '<<NX*px;
+  TopoNode.put("<xmlattr>.TopologyType","3DCORECTMesh");
+  TopoNode.put("<xmlattr>.Dimensions",strbuf.str());
+
+  pt::ptree OriginNode;
+  OriginNode.put("<xmlattr>.Name", "Origin");
+  OriginNode.put("<xmlattr>.Dimensions", "3");
+  OriginNode.put("<xmlattr>.NumberType", "Float");
+  OriginNode.put("<xmlattr>.Precision", "4");
+  OriginNode.put("<xmlattr>.Format", "XML");
+  strbuf.str("");
+  strbuf<<grid.x(0)<<' '<<grid.y(0)<<' '<<grid.z(0);
+  OriginNode.put_value(strbuf.str());
+
+  pt::ptree SpacingNode=OriginNode;
+  SpacingNode.put("<xmlattr>.Name", "Spacing");
+  strbuf.str("");
+  strbuf<<1.0<<' '<<1.0<<' '<<1.0;
+  SpacingNode.put_value(strbuf.str());
+
+  pt::ptree GeomNode;
+  GeomNode.put("<xmlattr>.GeometryType", "ORIGIN_DXDYDZ");
+  GeomNode.add_child("DataItem", OriginNode);
+  GeomNode.add_child("DataItem", SpacingNode);
+
+  pt::ptree GridNode;
+  GridNode.put("<xmlattr>.Name","Ellipsoid");
+  GridNode.put("<xmlattr>.GridType","Uniform");
+  GridNode.add_child("Topology", TopoNode);
+  GridNode.add_child("Geometry", GeomNode);
+
+  pt::ptree BrickFileNode;
+  BrickFileNode.put("<xmlattr>.Format", "Binary");
+  BrickFileNode.put("<xmlattr>.NumberType", "Float");
+  BrickFileNode.put("<xmlattr>.Precision", "8");
+  strbuf.str("");
+  strbuf<<NZ*pz<<' '<<NY*py<<' '<<NX*px;
+  BrickFileNode.put("<xmlattr>.Dimensions",strbuf.str());
+  BrickFileNode.put_value("EllipsoidF.dat");
+
+  pt::ptree AttributeNode;
+  AttributeNode.put("<xmlattr>.AttributeType", "Scalar");
+  AttributeNode.put("<xmlattr>.Center", "Node");
+
+  AttributeNode.put("<xmlattr>.Name", "F");
+  BrickFileNode.put_value("EllipsoidF.dat");
+  AttributeNode.put_child("DataItem", BrickFileNode);
+  GridNode.add_child("Attribute", AttributeNode);
+
+  AttributeNode.put("<xmlattr>.Name", "G");
+  BrickFileNode.put_value("EllipsoidG.dat");
+  AttributeNode.put_child("DataItem", BrickFileNode);
+  GridNode.add_child("Attribute", AttributeNode);
+
+  AttributeNode.put("<xmlattr>.Name", "V");
+  AttributeNode.put("<xmlattr>.AttributeType", "Vector");
+  BrickFileNode.put_value("EllipsoidV.dat");
+  AttributeNode.put_child("DataItem", BrickFileNode);
+  GridNode.add_child("Attribute", AttributeNode);
+
+  pt::ptree DomainNode;
+  DomainNode.add_child("Grid", GridNode);
+
+  pt::ptree XdmfNode;
+  XdmfNode.add_child("Domain", DomainNode);
+  XdmfNode.put("<xmlattr>.Version", "3.0");
+
+  pt::ptree tree;
+  tree.add_child("Xdmf", XdmfNode);
+
+  pt::xml_writer_settings<std::string> settings(' ', 2);
+  write_xml("../data/Ellipsoid.xdmf", tree, std::locale(), settings);
+  }
   }
 
   return(0);
