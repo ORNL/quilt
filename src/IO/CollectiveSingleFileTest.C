@@ -103,9 +103,6 @@ int main(int argc, char *argv[]){
   pt::ptree OriginNode;
   OriginNode.put("<xmlattr>.Name", "Origin");
   OriginNode.put("<xmlattr>.Dimensions", "3");
-  OriginNode.put("<xmlattr>.NumberType", "Float");
-  OriginNode.put("<xmlattr>.Precision", "4");
-  OriginNode.put("<xmlattr>.Format", "XML");
   strbuf.str("");
   strbuf<<grid.x(0)<<' '<<grid.y(0)<<' '<<grid.z(0);
   OriginNode.put_value(strbuf.str());
@@ -123,13 +120,11 @@ int main(int argc, char *argv[]){
 
   pt::ptree GridNode;
   GridNode.put("<xmlattr>.Name","Ellipsoid");
-  GridNode.put("<xmlattr>.GridType","Uniform");
   GridNode.add_child("Topology", TopoNode);
   GridNode.add_child("Geometry", GeomNode);
 
   pt::ptree BrickFileNode;
   BrickFileNode.put("<xmlattr>.Format", "Binary");
-  BrickFileNode.put("<xmlattr>.NumberType", "Float");
   BrickFileNode.put("<xmlattr>.Precision", "8");
   strbuf.str("");
   strbuf<<NZ*pz<<' '<<NY*py<<' '<<NX*px;
@@ -137,8 +132,6 @@ int main(int argc, char *argv[]){
   BrickFileNode.put_value("EllipsoidF.dat");
 
   pt::ptree AttributeNode;
-  AttributeNode.put("<xmlattr>.AttributeType", "Scalar");
-  AttributeNode.put("<xmlattr>.Center", "Node");
 
   AttributeNode.put("<xmlattr>.Name", "F");
   BrickFileNode.put_value("EllipsoidF.dat");
@@ -161,7 +154,6 @@ int main(int argc, char *argv[]){
 
   pt::ptree XdmfNode;
   XdmfNode.add_child("Domain", DomainNode);
-  XdmfNode.put("<xmlattr>.Version", "3.0");
 
   pt::ptree tree;
   tree.add_child("Xdmf", XdmfNode);
