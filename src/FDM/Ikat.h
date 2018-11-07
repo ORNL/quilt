@@ -185,7 +185,6 @@ class Ikat {
             }
             // Solve Eikonal
             D2(n) = DI(n)>isolevel ? (-bb+sqrt(dt))/2./aa : (-bb-sqrt(dt))/2./aa ;
-            if(!monotone && std::fabs(D2(n))<std::fabs(dnb[2])) D2(n)=DI(n);
           } 
         } );
 
