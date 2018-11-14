@@ -103,8 +103,8 @@ class Ikat {
     /* ---------------------------------------------------------------------- */
     KOKKOS_FUNCTION
     static TUP::tuple<double, double, double>
-    get_coeffs(int m, const double dnb[3], const double del[3]) {
-      double aa=0.0, bb=0.0, cc=-1.0;
+    get_coeffs(int m, const double dnb[3], const double del[3], const double ap) {
+      double aa=0.0, bb=0.0, cc=-1.0/ap/ap;
       for(int i=0; i<m; i++)  {
         aa+= 1.0              /del[i]/del[i] ;
         bb+=-2.0       *dnb[i]/del[i]/del[i] ;
@@ -116,6 +116,7 @@ class Ikat {
     template<template<int,int,int> class LftOp, template<int,int,int> class RgtOp>
     static void solve_eikonal(ScalarFieldType FI, double isolevel, ScalarFieldType DI, double dmax=0.0) {
       const size_t NI=(NX  )*(NY  )*(NZ  );
+      const size_t NG=(NX+2)*(NY+2)*(NZ+2);
       double delx=param.getfloat("delx");
       double dely=param.getfloat("dely");
       double delz=param.getfloat("delz");
@@ -136,10 +137,18 @@ class Ikat {
       VectorFieldType GP("GP",NI,3);
       VectorFieldType GN("GN",NI,3);
 
+      // If not monotone, fill ghost using 
+      // existing first order solution
+      ScalarFieldType D1("D1", NG);
+      if(!monotone)
+        Gossamer<double, NX,NY,NZ, 1,1,1,1,1,1>::fill_ghost(DI,D1,true,dinf);
       int niter=0, nupdt=0;
       do {
         niter++;
         ScalarFieldType D2("D2", NI);
+        // If monotone, update D1 at every iteration
+        if(monotone)
+          Gossamer<double, NX,NY,NZ, 1,1,1,1,1,1>::fill_ghost(DI,D1,true,dinf);
 
         // Get one sided derivatives
         Denim<NX,NY,NZ,LftOp>::denimxyz(DI,GN,scale);
@@ -149,17 +158,24 @@ class Ikat {
           D2(n)=DI(n);
           if(!BI(n)) {
             double del[3]={delx, dely, delz}, dnb[3];
+            const double ap = LftOp<NX,NY,NZ>::ap;
+
+            int i,j,k;
+            TUP::tie(i,j,k) = Inego<NX  ,NY  ,NZ           >(n          );
+            const int mxl   = Inego<NX+2,NY+2,NZ+2,-1,-1,-1>(i-1,j  ,k  );
+            const int mxr   = Inego<NX+2,NY+2,NZ+2,-1,-1,-1>(i+1,j  ,k  );
+            const int myl   = Inego<NX+2,NY+2,NZ+2,-1,-1,-1>(i  ,j-1,k  );
+            const int myr   = Inego<NX+2,NY+2,NZ+2,-1,-1,-1>(i  ,j+1,k  );
+            const int mzl   = Inego<NX+2,NY+2,NZ+2,-1,-1,-1>(i  ,j  ,k-1);
+            const int mzr   = Inego<NX+2,NY+2,NZ+2,-1,-1,-1>(i  ,j  ,k+1);
 
             // get nearest neighbor
-            if(DI(n)>isolevel) {
-               dnb[0]= std::fmin( DI(n)-GN(n,0)*delx, DI(n)+GP(n,0)*delx );
-               dnb[1]= std::fmin( DI(n)-GN(n,1)*dely, DI(n)+GP(n,1)*dely );
-               dnb[2]= std::fmin( DI(n)-GN(n,2)*delz, DI(n)+GP(n,2)*delz );
-            } else {
-               dnb[0]= std::fmax( DI(n)-GN(n,0)*delx, DI(n)+GP(n,0)*delx );
-               dnb[1]= std::fmax( DI(n)-GN(n,1)*dely, DI(n)+GP(n,1)*dely );
-               dnb[2]= std::fmax( DI(n)-GN(n,2)*delz, DI(n)+GP(n,2)*delz );
-            }
+            if(std::fabs(D1(mxl))<std::fabs(D1(mxr))) dnb[0] = DI(n)-GN(n,0)*delx/ap ;
+            else                                      dnb[0] = DI(n)+GP(n,0)*delx/ap ;
+            if(std::fabs(D1(myl))<std::fabs(D1(myr))) dnb[1] = DI(n)-GN(n,1)*dely/ap ;
+            else                                      dnb[1] = DI(n)+GP(n,1)*dely/ap ;
+            if(std::fabs(D1(mzl))<std::fabs(D1(mzr))) dnb[2] = DI(n)-GN(n,2)*delz/ap ;
+            else                                      dnb[2] = DI(n)+GP(n,2)*delz/ap ;
 
             // sort ascending
             if(std::fabs(dnb[0])>std::fabs(dnb[1])) {std::swap(dnb[0], dnb[1]); std::swap(del[0], del[1]);}
@@ -169,13 +185,13 @@ class Ikat {
             // Form Eikonal equation
             double aa, bb, cc;
             double dt;
-            TUP::tie(aa,bb,cc)=get_coeffs(3, dnb, del);
+            TUP::tie(aa,bb,cc)=get_coeffs(3, dnb, del, ap);
             dt = bb*bb-4.0*aa*cc;
             if(std::fabs(dnb[2])>=std::fabs(DI(n)) || dt<0.0) {
-              TUP::tie(aa,bb,cc)=get_coeffs(2, dnb, del);
+              TUP::tie(aa,bb,cc)=get_coeffs(2, dnb, del, ap);
               dt = bb*bb-4.0*aa*cc;
               if(std::fabs(dnb[1])>=std::fabs(DI(n)) || dt<0.0) {
-                TUP::tie(aa,bb,cc)=get_coeffs(1, dnb, del);
+                TUP::tie(aa,bb,cc)=get_coeffs(1, dnb, del, ap);
                 dt = bb*bb-4.0*aa*cc;
                 if(std::fabs(dnb[0])>=std::fabs(DI(n)) || dt<0.0) {
                   aa=1.0; bb=-2.0*DI(n); cc=0.0;
