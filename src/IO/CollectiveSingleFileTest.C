@@ -143,10 +143,29 @@ int main(int argc, char *argv[]){
   AttributeNode.put_child("DataItem", BrickFileNode);
   GridNode.add_child("Attribute", AttributeNode);
 
+  pt::ptree JoinFunctNode;
+  JoinFunctNode.put("<xmlattr>.ItemType", "Function");
+  strbuf.str("");
+  strbuf<<NZ*pz<<' '<<NY*py<<' '<<NX*px<<' '<< 3;
+  JoinFunctNode.put("<xmlattr>.Dimensions",strbuf.str());
+  JoinFunctNode.put("<xmlattr>.Function", "JOIN($0, $1, $2)");
+
   AttributeNode.put("<xmlattr>.Name", "V");
   AttributeNode.put("<xmlattr>.AttributeType", "Vector");
   BrickFileNode.put_value("EllipsoidV.dat");
-  AttributeNode.put_child("DataItem", BrickFileNode);
+  strbuf.str("");
+  strbuf<<NZ*pz*      NY*py*      NX*px*       0*8;
+  BrickFileNode.put("<xmlattr>.Seek",strbuf.str());
+  JoinFunctNode.put_child("DataItem", BrickFileNode);
+  strbuf.str("");
+  strbuf<<NZ*pz*      NY*py*      NX*px*       1*8;
+  BrickFileNode.put("<xmlattr>.Seek",strbuf.str());
+  JoinFunctNode.add_child("DataItem", BrickFileNode);
+  strbuf.str("");
+  strbuf<<NZ*pz*      NY*py*      NX*px*       2*8;
+  BrickFileNode.put("<xmlattr>.Seek",strbuf.str());
+  JoinFunctNode.add_child("DataItem", BrickFileNode);
+  AttributeNode.put_child("DataItem", JoinFunctNode);
   GridNode.add_child("Attribute", AttributeNode);
 
   pt::ptree DomainNode;
