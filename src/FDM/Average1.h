@@ -90,6 +90,10 @@ class Average1M {
       dfdx_right_boundary(StridedFieldVarType f_, Field1DVarType df_, double scale_): f(f_), df(df_), scale(scale_) {};
       KOKKOS_INLINE_FUNCTION
       void operator()(const size_t n) const {
+        size_t l=n;
+        int      i,j,k;
+        TUP::tie(i,j,k) = Inego<NX,NY,NZ,NH,0,0>(n);
+        if (i==NH+NX-1) df(l) = 0.5*( f(i,j,k)+f(i-1,j,k) ) ;
       }                  
     };                   
 
@@ -114,6 +118,10 @@ class Average1M {
       dfdy_right_boundary(StridedFieldVarType f_, Field1DVarType df_, double scale_): f(f_), df(df_), scale(scale_) {};
       KOKKOS_INLINE_FUNCTION
       void operator()(const size_t n) const {
+        size_t l=n;
+        int      i,j,k;
+        TUP::tie(i,j,k) = Inego<NX,NY,NZ,0,NH,0>(n);
+        if (j==NH+NY-1) df(l) = 0.5*( f(i,j,k)+f(i,j-1,k) ) ;
       }
     };
 
@@ -138,6 +146,10 @@ class Average1M {
       dfdz_right_boundary(StridedFieldVarType f_, Field1DVarType df_, double scale_): f(f_), df(df_), scale(scale_) {};
       KOKKOS_INLINE_FUNCTION
       void operator()(const size_t n) const {
+        size_t l=n;
+        int      i,j,k;
+        TUP::tie(i,j,k) = Inego<NX,NY,NZ,0,0,NH>(n);
+        if (k==NH+NZ-1) df(l) = 0.5*( f(i,j,k)+f(i,j,k-1) ) ;
       }
     };
 };
@@ -208,6 +220,10 @@ class Average1P {
       dfdx_left_boundary(StridedFieldVarType f_, Field1DVarType df_, double scale_): f(f_), df(df_), scale(scale_) {};
       KOKKOS_INLINE_FUNCTION
       void operator()(const size_t n) const {
+        size_t l=n;
+        int      i,j,k;
+        TUP::tie(i,j,k) = Inego<NX,NY,NZ,NH,0,0>(n);
+        if (i==NH+0) df(l) = 0.5*( f(i,j,k)+f(i+1,j,k) ) ;
       }
     };
 
@@ -232,6 +248,10 @@ class Average1P {
       dfdy_left_boundary(StridedFieldVarType f_, Field1DVarType df_, double scale_): f(f_), df(df_), scale(scale_) {};
       KOKKOS_INLINE_FUNCTION
       void operator()(const size_t n) const {
+        size_t l=n;
+        int      i,j,k;
+        TUP::tie(i,j,k) = Inego<NX,NY,NZ,0,NH,0>(n);
+        if (j==NH+0) df(l) = 0.5*( f(i,j,k)+f(i,j+1,k) ) ;
       }
     };
 
@@ -256,6 +276,10 @@ class Average1P {
       dfdz_left_boundary(StridedFieldVarType f_, Field1DVarType df_, double scale_): f(f_), df(df_), scale(scale_) {};
       KOKKOS_INLINE_FUNCTION
       void operator()(const size_t n) const {
+        size_t l=n;
+        int      i,j,k;
+        TUP::tie(i,j,k) = Inego<NX,NY,NZ,0,0,NH>(n);
+        if (k==NH+0) df(l) = 0.5*( f(i,j,k)+f(i,j,k+1) ) ;
       }
     };
 
