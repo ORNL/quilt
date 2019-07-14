@@ -32,3 +32,11 @@ add_test(ScorzaliteTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 8 ${MPIEXEC_PREFLAGS}
 add_executable(HopsackTest HopsackTest.C)
 target_link_libraries(HopsackTest Init CollectiveSingleFile ${LIBRARIESLIST})
 add_test(HopsackTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 8 ${MPIEXEC_PREFLAGS} HopsackTest)
+
+add_executable(BauxiteTest BauxiteTest.C)
+target_link_libraries(BauxiteTest Limestone ${LIBRARIESLIST})
+add_test(BauxiteTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 8 ${MPIEXEC_PREFLAGS} BauxiteTest)
+
+add_executable(PearliteTest PearliteTest.C)
+target_link_libraries(PearliteTest Limestone ${LIBRARIESLIST})
+add_test(PearliteTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 8 ${MPIEXEC_PREFLAGS} PearliteTest)
