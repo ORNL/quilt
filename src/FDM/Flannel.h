@@ -47,6 +47,7 @@ class Flannel {
     typedef typename Yarn::TensorFieldType             TensorFieldType;
     typedef typename Yarn::StridedScalarFieldType      StridedScalarFieldType;
     static const size_type NP=NX*NY*NZ;
+    static const bool printstats = true;
 
     typedef typename Kokkos::View<double**> StaggeredVectorType ;
 
@@ -55,6 +56,14 @@ class Flannel {
     // Predictor
     // d(rho vec(u))/dt = (-A + T + Fb)
     /* ----------------------------------------------------------------- */
+    static void calcPredictor( ScalarFieldType F, StaggeredVectorType Vel) {
+      ScalarFieldType F0 ("F0", NP);
+      Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t n) {
+        F0(n)=F(n);
+      } );
+      calcPredictor(F0,F,Vel);
+    }
+
     static void calcPredictor( ScalarFieldType F0           ,
                                ScalarFieldType F            ,
                                StaggeredVectorType Vel   ) {
@@ -103,9 +112,9 @@ class Flannel {
     /* ----------------------------------------------------------------- */
 
     static void calcPredictor( ScalarFieldType F , 
-                               ScalarFieldType U ,
-                               ScalarFieldType V ,
-                               ScalarFieldType W   ) {
+                               StridedScalarFieldType U ,
+                               StridedScalarFieldType V ,
+                               StridedScalarFieldType W   ) {
       ScalarFieldType F0("F0", NP);
       Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t n) { 
         F0(n)=F(n); 
@@ -126,9 +135,9 @@ class Flannel {
 
     static void calcPredictor( ScalarFieldType F0, 
                                ScalarFieldType F ,
-                               ScalarFieldType U ,
-                               ScalarFieldType V ,
-                               ScalarFieldType W   ) {
+                               StridedScalarFieldType U ,
+                               StridedScalarFieldType V ,
+                               StridedScalarFieldType W   ) {
       StaggeredVectorType Vel ("Vel", NP, 3) ;
       Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t n) {
         Vel(n,0) = U(n);
@@ -144,9 +153,9 @@ class Flannel {
     }
 
     // Polymorphic function for single phase flow
-    static void calcPredictor( ScalarFieldType U,
-                               ScalarFieldType V,
-                               ScalarFieldType W  ) {
+    static void calcPredictor( StridedScalarFieldType U,
+                               StridedScalarFieldType V,
+                               StridedScalarFieldType W  ) {
       ScalarFieldType F ("F" , NP);
       ScalarFieldType F0("F0", NP);
       Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t n) { 
@@ -213,9 +222,9 @@ class Flannel {
     }
 
     static void calcCorrector( ScalarFieldType F , 
-                               ScalarFieldType U ,
-                               ScalarFieldType V ,
-                               ScalarFieldType W ,
+                               StridedScalarFieldType U ,
+                               StridedScalarFieldType V ,
+                               StridedScalarFieldType W ,
                                ScalarFieldType P   ) {
       StaggeredVectorType Vel ("Vel", NP, 3) ;
       Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t n) {
@@ -232,9 +241,9 @@ class Flannel {
     }
 
     // Polymorphic function for single phase flow
-    static void calcCorrector( ScalarFieldType U,
-                               ScalarFieldType V,
-                               ScalarFieldType W,
+    static void calcCorrector( StridedScalarFieldType U,
+                               StridedScalarFieldType V,
+                               StridedScalarFieldType W,
                                ScalarFieldType P  ) {
       ScalarFieldType F("F", NP);
       Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t n) { 
@@ -268,9 +277,9 @@ class Flannel {
     // grad.(grad(P)/rho) = grad.vec(u)
     /* ----------------------------------------------------------------- */
     static void solvePPE( ScalarFieldType F,
-                          ScalarFieldType U,
-                          ScalarFieldType V,
-                          ScalarFieldType W, 
+                          StridedScalarFieldType U,
+                          StridedScalarFieldType V,
+                          StridedScalarFieldType W, 
                           ScalarFieldType P  ) {
       StaggeredVectorType Vel ("Vel", NP, 3) ;
       Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t n) {
@@ -286,9 +295,9 @@ class Flannel {
       } );
     }
 
-    static void solvePPE( ScalarFieldType U,
-                          ScalarFieldType V,
-                          ScalarFieldType W,
+    static void solvePPE( StridedScalarFieldType U,
+                          StridedScalarFieldType V,
+                          StridedScalarFieldType W,
                           ScalarFieldType P  ) {
       ScalarFieldType F("F", NP);
       Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t n) { 
@@ -397,7 +406,7 @@ class Flannel {
         );
 
       } while(nupdt>0 && niter<maxiter);
-      if(globalcomm.rank()==0) printf("PPE took %6d iterations\n", niter);
+      if(niter%100==0 && printstats && globalcomm.rank()==0) printf("PPE took %6d iterations\n", niter);
     }
     /* ----------------------------------------------------------------- */
 };

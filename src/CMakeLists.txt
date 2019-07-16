@@ -121,3 +121,6 @@ target_link_libraries(OscillatingDropTest Init CollectiveSingleFile Limestone ${
 add_test(OscillatingDropTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 4 ${MPIEXEC_PREFLAGS} OscillatingDropTest -i ${PROJECT_EXAMPLE_DIR}/inputs/oscillatingdrop.txt)
 set_tests_properties(OscillatingDropTest PROPERTIES PASS_REGULAR_EXPRESSION "At t= 0.10, KE =   0.3477")
 
+add_executable(PorousMediaTest PorousMediaTest.C)
+target_link_libraries(PorousMediaTest Init CollectiveSingleFile Limestone ${LIBRARIESLIST})
+add_test(PorousMediaTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 2 ${MPIEXEC_PREFLAGS} PorousMediaTest -i ${PROJECT_EXAMPLE_DIR}/inputs/porousmedia.txt)
