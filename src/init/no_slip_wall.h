@@ -3,7 +3,7 @@
 
 #include "FDM/Tulle.h"
 #include "FDM/Inego.h"
-#include "FDM/BCClass.h"
+#include "FDM/FlowBCClass.h"
 
 #if defined(__CUDACC__)
   #include <thrust/tuple.h>
@@ -14,7 +14,7 @@
 #endif
 
 template<int NX, int NY, int NZ>
-class no_slip_wall : public BC<NX,NY,NZ> {
+class no_slip_wall : public FlowBC<NX,NY,NZ> {
   private:
     typedef          Tulle<NX,NY,NZ> TulleIntrr;
     typedef typename TulleIntrr::StridedFieldVarType StridedFieldVarType; 

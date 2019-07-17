@@ -8,7 +8,7 @@
 #include "RunParams.h"
 #include "GlobalVariables.h"
 #include "init/AssignFlowBC.h"
-#include "FDM/BCClass.h"
+#include "FDM/FlowBCClass.h"
 
 // ----------------------------------------------------------------------
 //                   Applies boundary condition      
@@ -31,7 +31,7 @@ class FlowFence {
                                 StridedFieldVarType W,
                                 StridedFieldVarType P ) {
       if(NX==1) return;
-      BC<NX,NY,NZ> *BCOP=NULL;
+      FlowBC<NX,NY,NZ> *BCOP=NULL;
       AssignFlowBC<NX,NY,NZ>::assign_bc_type(BCOP,param.getstring("bc_flow_x_lft"));
       int rank=cartcomm.x.rank();
       int size=cartcomm.x.size();
@@ -43,7 +43,7 @@ class FlowFence {
                                 StridedFieldVarType W,
                                 StridedFieldVarType P ) {
       if(NX==1) return;
-      BC<NX,NY,NZ> *BCOP=NULL;
+      FlowBC<NX,NY,NZ> *BCOP=NULL;
       AssignFlowBC<NX,NY,NZ>::assign_bc_type(BCOP,param.getstring("bc_flow_x_rgt"));
       int rank=cartcomm.x.rank();
       int size=cartcomm.x.size();
@@ -56,7 +56,7 @@ class FlowFence {
                                 StridedFieldVarType W,
                                 StridedFieldVarType P ) {
       if(NY==1) return;
-      BC<NX,NY,NZ> *BCOP=NULL;
+      FlowBC<NX,NY,NZ> *BCOP=NULL;
       AssignFlowBC<NX,NY,NZ>::assign_bc_type(BCOP,param.getstring("bc_flow_y_lft"));
       int rank=cartcomm.y.rank();
       int size=cartcomm.y.size();
@@ -68,7 +68,7 @@ class FlowFence {
                                 StridedFieldVarType W,
                                 StridedFieldVarType P ) {
       if(NY==1) return;
-      BC<NX,NY,NZ> *BCOP=NULL;
+      FlowBC<NX,NY,NZ> *BCOP=NULL;
       AssignFlowBC<NX,NY,NZ>::assign_bc_type(BCOP,param.getstring("bc_flow_y_rgt"));
       int rank=cartcomm.y.rank();
       int size=cartcomm.y.size();
@@ -81,7 +81,7 @@ class FlowFence {
                                 StridedFieldVarType W,
                                 StridedFieldVarType P ) {
       if(NZ==1) return;
-      BC<NX,NY,NZ> *BCOP=NULL;
+      FlowBC<NX,NY,NZ> *BCOP=NULL;
       AssignFlowBC<NX,NY,NZ>::assign_bc_type(BCOP,param.getstring("bc_flow_z_lft"));
       int rank=cartcomm.z.rank();
       int size=cartcomm.z.size();
@@ -93,7 +93,7 @@ class FlowFence {
                                 StridedFieldVarType W,
                                 StridedFieldVarType P ) {
       if(NZ==1) return;
-      BC<NX,NY,NZ> *BCOP=NULL;
+      FlowBC<NX,NY,NZ> *BCOP=NULL;
       AssignFlowBC<NX,NY,NZ>::assign_bc_type(BCOP,param.getstring("bc_flow_z_rgt"));
       int rank=cartcomm.z.rank();
       int size=cartcomm.z.size();

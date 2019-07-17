@@ -1,7 +1,7 @@
 #ifndef ASSIGNFLOWBC_H
 #define ASSIGNFLOWBC_H
 
-#include "FDM/BCClass.h"
+#include "FDM/FlowBCClass.h"
 
 #include "init/uniform_flow.h"
 #include "init/constant_pressure.h"
@@ -11,7 +11,7 @@
 template<int NX, int NY, int NZ>
 class AssignFlowBC {
   private:
-    typedef BC<NX,NY,NZ> BC_T;
+    typedef FlowBC<NX,NY,NZ> BC_T;
   public:
     static void assign_bc_type(BC_T* &bc_ptr, std::string bc_type) {
       if(bc_type=="uniform_flow")
