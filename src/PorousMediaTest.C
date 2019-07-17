@@ -137,7 +137,6 @@ int main(int argc, char *argv[]){
     ScalarFieldType P("P",  NP);
     param.set("two_scale_porosity", "true");
     param.set("small_permeability", "1e-4");
-    double utotal=0.0;
     double Re, Re0=999.9;
     int current_timestep=0;
     Flannel<NX,NY,NZ>::calcCorrector(F,U,V,W,P);
@@ -196,7 +195,6 @@ int main(int argc, char *argv[]){
     ScalarFieldType P("P",  NP);
     param.set("two_scale_porosity", "false");
     param.set("immersed_bc_type", "no_slip");
-    double utotal=0.0;
     double Re, Re0=999.9;
     int current_timestep=0;
     Ferrite<NX,NY,NZ>::calcCorrector(F,U,V,W,P);

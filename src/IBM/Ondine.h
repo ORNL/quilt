@@ -2,10 +2,9 @@
 #define ONDINE
 
 #include "FDM/Yarn.h"
-#include "FDM/Denim.h"
 #include "FDM/Gossamer.h"
-#include "FDM/CentDerv2.h"
 #include "IBM/wtfcn.h"
+#include "FDM/Lendl.h"
 
 // Ghost fluid method, Neumann BC
 
@@ -29,7 +28,6 @@ class Ondine {
       double delx=param.getfloat("delx");
       double dely=param.getfloat("dely");
       double delz=param.getfloat("delz");
-      double scale[3]={1.0/delx, 1.0/dely, 1.0/delz};
       Kokkos::View<bool *> BB("BB", NI);
       Ikat<NX,NY,NZ>::mark_bounding_nodes(D, 0.0, BB);
       ScalarFieldType DG("DG",(NX+4)*(NY+4)*(NZ+4));
@@ -38,12 +36,7 @@ class Ondine {
       Gossamer<double,NX,NY,NZ,2,2,2,2,2,2>::fill_ghost(P,PG);
 
       VectorFieldType N ("N" ,NI, 3);
-      Denim<NX,NY,NZ,CentDerv2>::denimxyz(D, N, scale);
-      Kokkos::parallel_for(NI, KOKKOS_LAMBDA(const size_t& n) {
-        double mag=1e-12;
-        for(int m=0; m<3; m++) mag+=N(n,m)*N(n,m);
-        for(int m=0; m<3; m++) N(n,m)/=sqrt(mag);
-      } );
+      Lendl<NX,NY,NZ>::normal(D,N);
       Kokkos::parallel_for(NI, KOKKOS_LAMBDA(const size_t& n) { if (BB(n) && D(n)<0.0) {
           int i,j,k;
           TUP::tie(i,j,k) = Inego<NX,NY,NZ>(n);

@@ -28,7 +28,6 @@ class Pisolite {
       const double k_sm = param.getfloat("small_permeability");
       const double mu   = param.getfloat("mu_P");
 
-      const double scale[3] = {1., 1., 1.};
       VectorFieldType FM ("FM", NP, 3);
       Staggered<NX,NY,NZ>::P2F(F,FM);
 

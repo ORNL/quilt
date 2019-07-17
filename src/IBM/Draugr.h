@@ -2,9 +2,7 @@
 #define DRAUGR
 
 #include "FDM/Yarn.h"
-#include "FDM/Denim.h"
 #include "FDM/Gossamer.h"
-#include "FDM/CentDerv2.h"
 #include "FDM/Lendl.h"
 #include "IBM/wtfcn.h"
 
@@ -24,7 +22,6 @@ class Draugr {
       double delx=param.getfloat("delx");
       double dely=param.getfloat("dely");
       double delz=param.getfloat("delz");
-      double scale[3]={1.0/delx, 1.0/dely, 1.0/delz};
       Kokkos::View<bool *> BB("BB", NI);
       Ikat<NX,NY,NZ>::mark_bounding_nodes(D, 0.0, BB);
       ScalarFieldType DG("DG",(NX+4)*(NY+4)*(NZ+4));
@@ -63,7 +60,6 @@ class Draugr {
       double delx=param.getfloat("delx");
       double dely=param.getfloat("dely");
       double delz=param.getfloat("delz");
-      double scale[3]={1.0/delx, 1.0/dely, 1.0/delz};
       Kokkos::View<bool *> BB("BB", NI);
       Ikat<NX,NY,NZ>::mark_bounding_nodes(D, 0.0, BB);
       ScalarFieldType DG("DG",(NX+4)*(NY+4)*(NZ+4));

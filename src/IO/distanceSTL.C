@@ -153,7 +153,6 @@ int main(int argc, char *argv[]){
           vec3d N = oneT.normal;
           vec3d C = oneT.centroid;
           if((P-C).norm()>dinf) continue;//Ignore triangles that are too far
-          bool stop = false;
           // distance from plane
           vec3d Q = P-(N.dot(P-C))*N;
           vec3d QP=P-Q;

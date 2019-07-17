@@ -184,7 +184,6 @@ class Haegher {
     static void Advect(ScalarFieldType FI, ScalarFieldType V, ScalarFieldType D) {
       size_t NP=NX*NY*NZ;
       double dt=param.getfloat("timestepsize");
-      const double dmax = 1e12;
       ScalarFieldType K1("K1", NP);
       ScalarFieldType K2("K2", NP);
       ScalarFieldType K3("K3", NP);
@@ -214,7 +213,6 @@ class Haegher {
     static void Advect(ScalarFieldType FI, VectorFieldType V, ScalarFieldType D) {
       size_t NP=NX*NY*NZ;
       double dt=param.getfloat("timestepsize");
-      const double dmax = 1e12;
       ScalarFieldType K1("K1", NP);
       ScalarFieldType K2("K2", NP);
       ScalarFieldType K3("K3", NP);

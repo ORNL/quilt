@@ -11,7 +11,6 @@ void initHexCylinders(const size_t NP, const int NX, const int NY, const int NZ,
   Pique<double> Fq(Fa, NX, NY, NZ);
 
   double yl=(grid.y(cartcomm.y.size()*NY-1)-grid.y(0));
-  double rc=0.2 *yl;
 
   for(int k=0; k<NZ; k++){
     for(int j=0; j<NY; j++){

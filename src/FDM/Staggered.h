@@ -153,22 +153,12 @@ class Staggered {
      */
     /* ---------------------------------------------------------------- */
     static void P2M (StridedScalarFieldType F, TensorFieldType Fm) {
-      const double scale[3] = {1.,1.,1.};
       VectorFieldType tmpV("tmpV", NP,3);
-      //Denim<NX,NY,NZ,Average1P>::denimxyz(F,tmpV,scale);
-      //AverageCorrection(F, tmpV);
       AverageXYZP(F,tmpV);
       for (int p=0; p<3; p++) {
         AverageXYZM(
           (StridedScalarFieldType) Kokkos::subview(tmpV, Kokkos::ALL(), p),
           (VectorFieldType) Kokkos::subview(Fm, Kokkos::ALL(), p, Kokkos::ALL()));
-        //Denim<NX,NY,NZ,Average1M>::denimxyz(
-        //  (StridedScalarFieldType) Kokkos::subview(tmpV, Kokkos::ALL(), p),
-        //  (VectorFieldType) Kokkos::subview(Fm, Kokkos::ALL(), p, Kokkos::ALL()),
-        //  scale);
-        //AverageCorrection(
-        //  (StridedScalarFieldType) Kokkos::subview(tmpV, Kokkos::ALL(), p),
-        //  (VectorFieldType) Kokkos::subview(Fm, Kokkos::ALL(), p, Kokkos::ALL()));
         Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t n) { 
           Fm(n,p,p) = F(n); 
         } );

@@ -13,7 +13,6 @@ void initEllipse(const size_t NP, const int NX, const int NY, const int NZ,
 
   double xc=lc[0];
   double yc=lc[1];
-  double zc=lc[2];
 
   for(int k=0; k<NZ; k++){
     for(int j=0; j<NY; j++){

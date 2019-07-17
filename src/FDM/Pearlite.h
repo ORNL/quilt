@@ -35,7 +35,6 @@ class Pearlite {
       const double dely = param.getfloat("dely");
       const double delz = param.getfloat("delz");
       const double scale[3] = {1./delx, 1./dely, 1./delz};
-      const double dd = delx; // Representative grid space
 
       // Compute strain rate tensor
       // du_j/dx_i

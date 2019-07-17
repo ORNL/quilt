@@ -82,7 +82,6 @@ class Flannel {
         Pisolite<NX,NY,NZ>::add_porosity_term(F0, Vel, rhs);
 
       // Interpolate F on velocity nodes
-      const double scale[3] = {1.,1.,1.};
       VectorFieldType Ff0  ("Ff0"  , NP, 3);
       VectorFieldType Ffn  ("Ffn"  , NP, 3);
       Staggered<NX,NY,NZ>::P2F(F0, Ff0);
@@ -214,7 +213,6 @@ class Flannel {
 
       // Correct the velocities
       double dt = param.getfloat("timestepsize");
-      double dd = delx;
       Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t n) {
         for (int p=0; p<3; p++) 
           Vel(n,p)-=dt*dP(n,p)/rhof(n,p);
