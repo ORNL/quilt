@@ -22,7 +22,7 @@ class Suede {
     typedef Kokkos::View<bool *>  BoolYNFieldType;
 
   public:
-    static void propagate(ScalarFieldType DI, ScalarFieldType S) {
+    static void propagate(ScalarFieldType DI, ScalarFieldType S, double dmax=-1.0) {
       const size_t itermax=2000;
       const size_t NI=(NX  )*(NY  )*(NZ  );
       const size_t NG=(NX+2)*(NY+2)*(NZ+2);
@@ -30,7 +30,8 @@ class Suede {
       double dely=param.getfloat("dely");
       double delz=param.getfloat("delz");
       double dinf=1e12*delx;
-      double dtol=1e-6;
+      if(dmax<0.0) dmax=dinf;
+      double dtol=1e-8;
       BoolYNFieldType BI("BI", NI);
       Ikat<NX,NY,NZ>::mark_bounding_nodes(DI, 0.0, BI);
       int niter=0, nupdt=0;
@@ -79,7 +80,7 @@ class Suede {
             S2(n)=news;
         } } );
         Kokkos::parallel_reduce(NI, KOKKOS_LAMBDA(const size_t& n, int &update) { if(!BI(n)) {
-         if(std::fabs(S2(n)-S(n))>dtol) { update++; S(n)=S2(n); }
+         if(std::fabs(DI(n))<dmax && std::fabs(S2(n)-S(n))>dtol) { update++; S(n)=S2(n); }
         } } ,nupdt);
         nupdt=boost::mpi::all_reduce(globalcomm, nupdt, std::plus<int>());
       } while(nupdt>0 && niter<itermax);
