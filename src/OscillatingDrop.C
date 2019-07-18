@@ -207,5 +207,6 @@ int main(int argc, char *argv[]){
   } // End time loop
   /* ---------------------------------------------------------------------- */
   if(globalcomm.rank()==0) printf("At t= %.2f, KE = %8.4f \n", simtime, ke);
+  if (std::fabs(ke-0.347) > 0.001) return 1;
   return 0;
 }

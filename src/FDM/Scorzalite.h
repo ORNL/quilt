@@ -37,7 +37,7 @@ class Scorzalite {
       Denim<NX,NY,NZ,Upwind1P>::denimxyz(P, dPP, scale);
       Denim<NX,NY,NZ,Upwind1M>::denimxyz(P, dPM, scale);
       Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t n) {
-        const double w = 0.5;
+        const double w = 0.9;
         double ap=0.0, rhs = 0.0;
         // coefficient
         if (NX>1) ap += ( (1.0/RP(n,0)) + 1.0/RM(n,0) )/delx/delx ;
