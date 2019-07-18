@@ -100,6 +100,9 @@ add_executable(SingleVortexTest SingleVortexTest.C)
 target_link_libraries(SingleVortexTest Init CollectiveSingleFile Limestone ${LIBRARIESLIST})
 add_test(SingleVortexCITest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 4 ${MPIEXEC_PREFLAGS} SingleVortexTest -i ${PROJECT_EXAMPLE_DIR}/inputs/shearfieldinput128_10steps.txt)
 
+add_executable(PotentialFlow PotentialFlow.C)
+target_link_libraries(PotentialFlow Init CollectiveSingleFile Limestone ${LIBRARIESLIST})
+
 add_executable(Grow Grow.C)
 target_link_libraries(Grow CollectiveSingleFile Limestone ${LIBRARIESLIST})
 
@@ -112,7 +115,7 @@ add_test(ChoppTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 4 ${MPIEXEC_PREFLAGS} Chop
 
 add_executable(calcArea calcArea.C)
 target_link_libraries(calcArea Init Limestone ${LIBRARIESLIST})
-add_test(calcArea ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 4 ${MPIEXEC_PREFLAGS} calcArea -i)
+#add_test(calcArea ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 4 ${MPIEXEC_PREFLAGS} calcArea -i)
 
 add_executable(StationaryDropTest StationaryDropTest.C)
 target_link_libraries(StationaryDropTest Init CollectiveSingleFile Limestone ${LIBRARIESLIST})
@@ -121,8 +124,11 @@ add_test(StationaryDropTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 4 ${MPIEXEC_PREFL
 add_executable(OscillatingDropTest OscillatingDrop.C)
 target_link_libraries(OscillatingDropTest Init CollectiveSingleFile Limestone ${LIBRARIESLIST})
 add_test(OscillatingDropTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 4 ${MPIEXEC_PREFLAGS} OscillatingDropTest -i ${PROJECT_EXAMPLE_DIR}/inputs/oscillatingdrop.txt)
-set_tests_properties(OscillatingDropTest PROPERTIES PASS_REGULAR_EXPRESSION "At t= 0.10, KE =   0.3477")
 
 add_executable(PorousMediaTest PorousMediaTest.C)
 target_link_libraries(PorousMediaTest Init CollectiveSingleFile Limestone ${LIBRARIESLIST})
 add_test(PorousMediaTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 2 ${MPIEXEC_PREFLAGS} PorousMediaTest -i ${PROJECT_EXAMPLE_DIR}/inputs/porousmedia.txt)
+
+add_executable(DendriteTest DendriteTest.C)
+target_link_libraries(DendriteTest Init CollectiveSingleFile Limestone ${LIBRARIESLIST})
+add_test(DendriteTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 4 ${MPIEXEC_PREFLAGS} DendriteTest -i ${PROJECT_EXAMPLE_DIR}/inputs/dendritetestCI.txt)
