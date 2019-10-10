@@ -105,11 +105,11 @@ void WriteBOVforScalarinSingleFile (std::string filename, int NX, int NY, int NZ
   int pz = param.getint("pz");
   FILE * bovfile = fopen(filename.c_str(), "w");
   fprintf(bovfile, "DATA_FILE: %s\n", datfilename.c_str());
-  fprintf(bovfile, "DATA_SIZE: %4d %4d %4d\n", NX*px, NY*py, NZ*pz);
+  fprintf(bovfile, "DATA_SIZE: %6d %6d %6d\n", NX*px, NY*py, NZ*pz);
   fprintf(bovfile, "DATA_FORMAT: DOUBLE\n");
   fprintf(bovfile, "VARIABLE: %s\n", varname.c_str());
-  fprintf(bovfile, "BRICK_ORIGIN: %+5.1f %+5.1f %+5.1f\n", grid.x(0),grid.y(0),grid.z(0) );
-  fprintf(bovfile, "BRICK_SIZE:   %+5.1f %+5.1f %+5.1f\n",
+  fprintf(bovfile, "BRICK_ORIGIN: %+12.7e %+12.7e %+12.7e\n", grid.x(0),grid.y(0),grid.z(0) );
+  fprintf(bovfile, "BRICK_SIZE:   %+12.7e %+12.7e %+12.7e\n",
       grid.x(NX*px-1)-grid.x(0),
       grid.y(NY*py-1)-grid.y(0),
       grid.z(NZ*pz-1)-grid.z(0) );

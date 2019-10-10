@@ -28,3 +28,31 @@ add_test(LegranditeTest ${SERIALEXEC} ${SERIALEXEC_PREFLAGS} LegranditeTest)
 add_executable(ScorzaliteTest ScorzaliteTest.C)
 target_link_libraries(ScorzaliteTest Init CollectiveSingleFile ${LIBRARIESLIST})
 add_test(ScorzaliteTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 8 ${MPIEXEC_PREFLAGS} ScorzaliteTest)
+
+add_executable(HopsackTest HopsackTest.C)
+target_link_libraries(HopsackTest Init CollectiveSingleFile ${LIBRARIESLIST})
+add_test(HopsackTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 8 ${MPIEXEC_PREFLAGS} HopsackTest)
+
+add_executable(BauxiteTest BauxiteTest.C)
+target_link_libraries(BauxiteTest Limestone ${LIBRARIESLIST})
+add_test(BauxiteTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 8 ${MPIEXEC_PREFLAGS} BauxiteTest)
+
+add_executable(PearliteTest PearliteTest.C)
+target_link_libraries(PearliteTest Limestone ${LIBRARIESLIST})
+add_test(PearliteTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 8 ${MPIEXEC_PREFLAGS} PearliteTest)
+
+add_executable(FazeTest FazeTest.C)
+target_link_libraries(FazeTest Init ${LIBRARIESLIST})
+add_test(FazeTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 4 ${MPIEXEC_PREFLAGS} FazeTest)
+
+add_executable(SuedeTest SuedeTest.C)
+target_link_libraries(SuedeTest Init ${LIBRARIESLIST})
+add_test(SuedeTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 4 ${MPIEXEC_PREFLAGS} SuedeTest)
+
+add_executable(GothamTest GothamTest.C)
+target_link_libraries(GothamTest Init ${LIBRARIESLIST})
+add_test(GothamTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 4 ${MPIEXEC_PREFLAGS} GothamTest)
+
+add_executable(HaegherTest HaegherTest.C)
+target_link_libraries(HaegherTest Init ${LIBRARIESLIST})
+add_test(HaegherTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 4 ${MPIEXEC_PREFLAGS} HaegherTest)

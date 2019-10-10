@@ -13,18 +13,18 @@ set(PROJECT_EXAMPLE_DIR ${CMAKE_SOURCE_DIR}/../examples)
 #----------------------------------------------------------------------
 set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} ${PROJECT_TPL_DIR}/cmake/Modules)
 find_package(kokkos REQUIRED)
-include_directories(${KOKKOS_INCLUDE_DIRS})
+include_directories(SYSTEM ${KOKKOS_INCLUDE_DIRS})
 find_package(BLAS)
 find_package(LAPACK)
 find_package(Boost COMPONENTS system filesystem mpi serialization program_options REQUIRED)
-include_directories(${Boost_INCLUDE_DIRS})
+include_directories(SYSTEM ${Boost_INCLUDE_DIRS})
 find_package(MPI REQUIRED)
 find_package(silo REQUIRED)
 include_directories(${SILO_INCLUDE_DIRS})
 find_package(HDF5 REQUIRED)
 include_directories(${HDF5_INCLUDE_DIRS})
 find_package(Eigen3 3.3)
-include_directories(${EIGEN3_INCLUDE_DIRS})
+include_directories(SYSTEM ${EIGEN3_INCLUDE_DIRS})
 
 add_definitions(-DBOOST_NO_AUTO_PTR)
 
@@ -99,8 +99,35 @@ add_executable(SingleVortexTest SingleVortexTest.C)
 target_link_libraries(SingleVortexTest Init CollectiveSingleFile Limestone ${LIBRARIESLIST})
 add_test(SingleVortexCITest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 4 ${MPIEXEC_PREFLAGS} SingleVortexTest -i ${PROJECT_EXAMPLE_DIR}/inputs/shearfieldinput128_10steps.txt)
 
+add_executable(PotentialFlow PotentialFlow.C)
+target_link_libraries(PotentialFlow Init CollectiveSingleFile Limestone ${LIBRARIESLIST})
+
 add_executable(Grow Grow.C)
 target_link_libraries(Grow CollectiveSingleFile Limestone ${LIBRARIESLIST})
 
 add_executable(Diffuse Diffuse.C)
 target_link_libraries(Diffuse CollectiveSingleFile Limestone ${LIBRARIESLIST})
+
+add_executable(ChoppTest ChoppTest.C)
+target_link_libraries(ChoppTest Init Limestone ${LIBRARIESLIST})
+add_test(ChoppTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 4 ${MPIEXEC_PREFLAGS} ChoppTest)
+
+add_executable(calcArea calcArea.C)
+target_link_libraries(calcArea Init Limestone ${LIBRARIESLIST})
+#add_test(calcArea ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 4 ${MPIEXEC_PREFLAGS} calcArea -i)
+
+add_executable(StationaryDropTest StationaryDropTest.C)
+target_link_libraries(StationaryDropTest Init CollectiveSingleFile Limestone ${LIBRARIESLIST})
+add_test(StationaryDropTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 4 ${MPIEXEC_PREFLAGS} StationaryDropTest -i ${PROJECT_EXAMPLE_DIR}/inputs/stationarydrop.txt)
+
+add_executable(OscillatingDropTest OscillatingDrop.C)
+target_link_libraries(OscillatingDropTest Init CollectiveSingleFile Limestone ${LIBRARIESLIST})
+add_test(OscillatingDropTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 4 ${MPIEXEC_PREFLAGS} OscillatingDropTest -i ${PROJECT_EXAMPLE_DIR}/inputs/oscillatingdrop.txt)
+
+add_executable(PorousMediaTest PorousMediaTest.C)
+target_link_libraries(PorousMediaTest Init CollectiveSingleFile Limestone ${LIBRARIESLIST})
+add_test(PorousMediaTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 2 ${MPIEXEC_PREFLAGS} PorousMediaTest -i ${PROJECT_EXAMPLE_DIR}/inputs/porousmedia.txt)
+
+add_executable(DendriteTest DendriteTest.C)
+target_link_libraries(DendriteTest Init CollectiveSingleFile Limestone ${LIBRARIESLIST})
+add_test(DendriteTest ${MPIEXEC} ${MPIEXEC_NUMPROC_FLAG} 4 ${MPIEXEC_PREFLAGS} DendriteTest -i ${PROJECT_EXAMPLE_DIR}/inputs/dendritetestCI.txt)

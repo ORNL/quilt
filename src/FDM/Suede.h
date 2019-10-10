@@ -22,7 +22,7 @@ class Suede {
     typedef Kokkos::View<bool *>  BoolYNFieldType;
 
   public:
-    static void propagate(ScalarFieldType DI, ScalarFieldType S) {
+    static void propagate(ScalarFieldType DI, ScalarFieldType S, double dmax=-1.0) {
       const size_t itermax=2000;
       const size_t NI=(NX  )*(NY  )*(NZ  );
       const size_t NG=(NX+2)*(NY+2)*(NZ+2);
@@ -30,7 +30,8 @@ class Suede {
       double dely=param.getfloat("dely");
       double delz=param.getfloat("delz");
       double dinf=1e12*delx;
-      double dtol=0.0;
+      if(dmax<0.0) dmax=dinf;
+      double dtol=1e-8;
       BoolYNFieldType BI("BI", NI);
       Ikat<NX,NY,NZ>::mark_bounding_nodes(DI, 0.0, BI);
       int niter=0, nupdt=0;
@@ -67,23 +68,23 @@ class Suede {
             double aa, bb, news;
             aa=      (di-dnb1)/del1/del1 +      (di-dnb2)/del2/del2 +      (di-dnb3)/del3/del3 ;
             bb= snb1*(di-dnb1)/del1/del1 + snb2*(di-dnb2)/del2/del2 + snb3*(di-dnb3)/del3/del3 ;
-            if(aa==0.0 || std::fabs(dnb3)>=std::fabs(di)){
+            if(std::fabs(aa)<1e-12/delx || std::fabs(dnb3)>=std::fabs(di)){
             aa=      (di-dnb1)/del1/del1 +      (di-dnb2)/del2/del2 ;
             bb= snb1*(di-dnb1)/del1/del1 + snb2*(di-dnb2)/del2/del2 ;
             }
-            if(aa==0.0 || std::fabs(dnb2)>=std::fabs(di)){
-              news=snb1 ;
+            if(std::fabs(aa)<1e-12/delx || std::fabs(dnb2)>=std::fabs(di)){
+              if(std::fabs(dnb1)>=std::fabs(di)) { news=S(n); } else { news=snb1; }
             } else {
               news=bb/aa;
             }
             S2(n)=news;
         } } );
         Kokkos::parallel_reduce(NI, KOKKOS_LAMBDA(const size_t& n, int &update) { if(!BI(n)) {
-         if(std::fabs(S2(n)-S(n))>dtol) { update++; S(n)=S2(n); }
+         if(std::fabs(DI(n))<dmax && std::fabs(S2(n)-S(n))>dtol) { update++; S(n)=S2(n); }
         } } ,nupdt);
         nupdt=boost::mpi::all_reduce(globalcomm, nupdt, std::plus<int>());
       } while(nupdt>0 && niter<itermax);
-      if(niter>=itermax) { printf("Suede did not converge\n"); exit(EXIT_FAILURE); }
+      if(globalcomm.rank()==0 && niter>=itermax) { printf("Suede did not converge\n"); exit(EXIT_FAILURE); }
       if(globalcomm.rank()==0) printf("Suede took %d iterations\n", niter);
     }
 };

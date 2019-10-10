@@ -93,7 +93,7 @@ int main(int argc, char *argv[]){
 
   /* ---------------------------------------------------------------------- */
   {
-  double dlen=std::max(NX*delx, std::max(NY*dely, NZ*delz));
+  double dlen=std::min(NX*delx, std::min(NY*dely, NZ*delz));
   triangles=Steel(triangles, dlen);
   size_t tmin=boost::mpi::all_reduce(globalcomm, triangles.size(), boost::mpi::minimum<size_t>());
   size_t tmax=boost::mpi::all_reduce(globalcomm, triangles.size(), boost::mpi::maximum<size_t>());
@@ -153,7 +153,6 @@ int main(int argc, char *argv[]){
           vec3d N = oneT.normal;
           vec3d C = oneT.centroid;
           if((P-C).norm()>dinf) continue;//Ignore triangles that are too far
-          bool stop = false;
           // distance from plane
           vec3d Q = P-(N.dot(P-C))*N;
           vec3d QP=P-Q;

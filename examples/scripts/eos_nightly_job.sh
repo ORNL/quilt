@@ -19,7 +19,7 @@ set -x
 
 date
 export CTEST_SITE="eos.ccs.ornl.gov"
-
+export OMP_PROC_BIND=true
 export   BOOST_DIR=$HOME/mysw/eos_gcc630/boost-1.61.0
 export  KOKKOS_DIR=$HOME/mysw/eos_gcc630/kokkosOMP_d3a9419
 export    SILO_DIR=$HOME/mysw/eos_gcc630/silo-4.10.2

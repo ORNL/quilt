@@ -9,25 +9,38 @@ class Gypsum {
   private:
     typedef Yarn::ScalarFieldType ScalarFieldType;
   public:
-    static void calcRHS(ScalarFieldType F, ScalarFieldType dFdt){
+    /* ---------------------------------------------------------------------- */
+    static void calcSpeed(ScalarFieldType D, ScalarFieldType S){
       const size_t NP=(NX  )*(NY  )*(NZ  );
-      ScalarFieldType      D ("D" , NP);
-      ScalarFieldType      S ("S" , NP);
       Kokkos::View<bool *> BB("BB", NP);
       Kokkos::View<bool *> BI("BI", NP);
 
-      Ikat<NX, NY, NZ>::mark_bounding_nodes(F, 0.0, BB);
-      Ikat<NX, NY, NZ>::compute_distance   (F, 0.0, D);
-      Burlap<NX,NY,NZ>::diffuse_extracell  (F, 0.0, BI);
+      Ikat<NX, NY, NZ>::mark_bounding_nodes(D, 0.0, BB);
+      Burlap<NX,NY,NZ>::diffuse_extracell  (D, 0.0, BI);
 
       Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) {
-        S(n)=-1.0;
-        if(BB(n)) {
-          if(BI(n)) S(n)=1.0; else S(n)=0.0;
-        }
+        S(n)=0.0;
+        if( BB(n) && BI(n) ) S(n)=1.0;
       } );
     Suede<NX,NY,NZ>::propagate(D, S);
-    Hackmanite<NX,NY,NZ>::calcRHS(D, S, dFdt);
+    }
+
+    /* ---------------------------------------------------------------------- */
+    static void calcSpeed(ScalarFieldType D, ScalarFieldType P, ScalarFieldType dPdn, ScalarFieldType S){
+      const size_t NP=(NX  )*(NY  )*(NZ  );
+      Kokkos::View<bool *> BB("BB", NP);
+      Kokkos::View<bool *> BI("BI", NP);
+      ScalarFieldType Psrf("Psrf", NP);
+
+      Ikat<NX, NY, NZ>::mark_bounding_nodes(D, 0.0, BB);
+      Burlap<NX,NY,NZ>::diffuse_extracell  (D, 0.0, BI);
+      Shayde<NX,NY,NZ>::get_surface_value(P,D,dPdn,Psrf);
+
+      Kokkos::parallel_for(NP, KOKKOS_LAMBDA(const size_t& n) {
+        S(n)=0.0;
+        if( BB(n) && BI(n) ) S(n)=Psrf(n);
+      } );
+      Suede<NX,NY,NZ>::propagate(D, S);
     }
 };
 
