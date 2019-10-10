@@ -31,6 +31,7 @@ add_definitions(-DBOOST_NO_AUTO_PTR)
 #----------------------------------------------------------------------
 if(QUILT_USE_CUDA)
   set(CMAKE_CXX_COMPILER ${KOKKOS_DIR}/bin/nvcc_wrapper)
+  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Xcudafe --diag_suppress=esa_on_defaulted_function_ignored")
 endif()
 
 include_directories(${MPI_CXX_INCLUDE_PATH})
