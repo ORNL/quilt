@@ -55,7 +55,7 @@ class Tricot {
     }
     /* ---------------------------------------------------------------------- */
     void Triangulate(ScalarFieldType FI, double isolevel) {
-      assert(FI.dimension_0()==NX*NY*NZ);
+      assert(FI.extent(0)==NX*NY*NZ);
 
       size_t NG=(NX+1)*(NY+1)*(NZ+1);
       Yarn::ScalarFieldType F("F", NG);
@@ -284,14 +284,14 @@ class Tricot {
 
     /* ---------------------------------------------------------------------- */
     void InsertVariable(std::string varname, ScalarFieldType FI) {
-      assert(FI.dimension_0()==NX*NY*NZ);
+      assert(FI.extent(0)==NX*NY*NZ);
       ScalarVertexType FV=InterpolateVariable(FI);
       ScalarVertexVariables.insert(std::make_pair(varname, FV));
     }
 
     /* ---------------------------------------------------------------------- */
     ScalarVertexType InterpolateVariable(ScalarFieldType FI) {
-      assert(FI.dimension_0()==NX*NY*NZ);
+      assert(FI.extent(0)==NX*NY*NZ);
       ScalarVertexType FV("FV", num_vertices);
 
       Yarn::ScalarFieldType FG("FG", NG);
@@ -377,7 +377,7 @@ class Tricot {
           get_vertex_coordinates(xvVec, yvVec, zvVec);
           IndexType::HostMirror trHost=Kokkos::create_mirror_view(trngl);
           Kokkos::deep_copy(trHost, trngl);
-          std::vector<int> trVec(trHost.ptr_on_device(), trHost.ptr_on_device()+3*num_triangles);
+          std::vector<int> trVec(trHost.data(), trHost.data()+3*num_triangles);
           cartcomm.yz.send(0, 48, xvVec);
           cartcomm.yz.send(0, 49, yvVec);
           cartcomm.yz.send(0, 50, zvVec);
@@ -388,7 +388,7 @@ class Tricot {
             ScalarVertexType FV=it.second;
             ScalarVertexType::HostMirror FVHost = Kokkos::create_mirror_view(FV);
             Kokkos::deep_copy(FVHost, FV);
-            std::vector<double> FVVec(FVHost.ptr_on_device(), FVHost.ptr_on_device()+num_vertices);
+            std::vector<double> FVVec(FVHost.data(), FVHost.data()+num_vertices);
             cartcomm.yz.send(0, 70+varnum, FVVec);
           }
           return;
@@ -401,7 +401,7 @@ class Tricot {
           get_vertex_coordinates(xvVec, yvVec, zvVec);
           IndexType::HostMirror trHost=Kokkos::create_mirror_view(trngl);
           Kokkos::deep_copy(trHost, trngl);
-          trVec=std::vector<int>(trHost.ptr_on_device(), trHost.ptr_on_device()+3*num_triangles);
+          trVec=std::vector<int>(trHost.data(), trHost.data()+3*num_triangles);
           num_v2=num_vertices;
           num_t2=num_triangles;
         } else {
@@ -432,7 +432,7 @@ class Tricot {
             ScalarVertexType FV=it.second;
             ScalarVertexType::HostMirror FVHost = Kokkos::create_mirror_view(FV);
             Kokkos::deep_copy(FVHost, FV);
-            FVVec=std::vector<double>(FVHost.ptr_on_device(), FVHost.ptr_on_device()+num_vertices);
+            FVVec=std::vector<double>(FVHost.data(), FVHost.data()+num_vertices);
           } else {
             cartcomm.yz.recv(m, 70+varnum, FVVec);
           }

@@ -9,9 +9,9 @@ class Legrandite {
     /* ---------------------------------------------------------------------- */
     static void interpolate(int NL, Yarn::ScalarFieldType F, Yarn::VectorFieldType loc, Yarn::ScalarFieldType P){
       /* ---------------------------------------------------------------------- */
-      assert(  F.dimension_0()==(NX+1+2*NH)*(NY+1+2*NH)*(NZ+1+2*NH));
-      assert(loc.dimension_0()==NL);
-      assert(  P.dimension_0()==NL);
+      assert(  F.extent(0)==(NX+1+2*NH)*(NY+1+2*NH)*(NZ+1+2*NH));
+      assert(loc.extent(0)==NL);
+      assert(  P.extent(0)==NL);
       Kokkos::parallel_for(NL, KOKKOS_LAMBDA(const size_t& n) {
           int ix=floor(loc(n,0));
           int jy=floor(loc(n,1));
@@ -32,9 +32,9 @@ class Legrandite {
     /* ---------------------------------------------------------------------- */
     static void interpolate(int NL, int NV, Yarn::VectorFieldType F, Yarn::VectorFieldType loc, Yarn::VectorFieldType P){
       /* ---------------------------------------------------------------------- */
-      assert(F.dimension_0()==(NX+1+2*NH)*(NY+1+2*NH)*(NZ+1+2*NH));
-      assert(loc.dimension_0()==NL);
-      assert(  P.dimension_0()==NL);
+      assert(  F.extent(0)==(NX+1+2*NH)*(NY+1+2*NH)*(NZ+1+2*NH));
+      assert(loc.extent(0)==NL);
+      assert(  P.extent(0)==NL);
       Kokkos::parallel_for(NL, KOKKOS_LAMBDA(const size_t& n) {
           int ix=floor(loc(n,0));
           int jy=floor(loc(n,1));
