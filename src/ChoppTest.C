@@ -67,7 +67,7 @@ int main(int argc, char *argv[]){
   }
 
   double V_tot;
-  Yarn::ScalarFieldType VOF("VOF", NX,NY,NZ);
+  Yarn::ScalarFieldType VOF("VOF", NP);
   Hedron<NX,NY,NZ> isosurf;
   VOF=isosurf.compute_volume(D,0.0);
   Kokkos::parallel_reduce(NP, KOKKOS_LAMBDA(const size_t n, double& lsum) {
