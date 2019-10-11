@@ -81,6 +81,7 @@ message(STATUS "HOSTNAME is " ${HOSTNAME})
 message(STATUS "CMAKE_BUILD_TYPE is " ${CMAKE_BUILD_TYPE})
 
 #----------------------------------------------------------------------
+add_subdirectory(TPLtest)
 add_subdirectory(FDM)
 add_subdirectory(IBM)
 add_subdirectory(init)
