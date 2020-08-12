@@ -7,10 +7,11 @@ set(CTEST_SITE ${HOSTNAME})
 set(CTEST_BUILD_NAME "linux-gnu-openmp")
 set(CTEST_CMAKE_GENERATOR "Unix Makefiles")
 set(CTEST_BUILD_FLAGS "-j4")
+set(ENV{OMP_PROC_BIND} true)
 
 find_program(CTEST_GIT_COMMAND NAMES git)
 set(CTEST_UPDATE_COMMAND "${CTEST_GIT_COMMAND}")
-set(CTEST_CONFIGURE_COMMAND "${CMAKE_COMMAND} -DCMAKE_BUILD_TYPE:STRING=Debug -DKOKKOS_DIR=/opt/sw/Kokkos/BuildOpenMP_d3a9419 -DSILO_DIR=/opt/sw/silo/4.10.2 -DEigen3_DIR=/opt/sw/Eigen3/3.3.4 ${CTEST_SOURCE_DIRECTORY}")
+set(CTEST_CONFIGURE_COMMAND "${CMAKE_COMMAND} -DCMAKE_BUILD_TYPE:STRING=Debug -DKOKKOS_DIR=/opt/sw/Kokkos/BuildOpenMP_2.8.00 -DSILO_DIR=/opt/sw/silo/4.10.2 -DEigen3_DIR=/opt/sw/Eigen3/3.3.4 ${CTEST_SOURCE_DIRECTORY}")
 
 ctest_empty_binary_directory(${CTEST_BINARY_DIRECTORY})
 ctest_start("Nightly")

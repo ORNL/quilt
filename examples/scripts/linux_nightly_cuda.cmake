@@ -11,11 +11,11 @@ SET(ENV{CUDA_VISIBLE_DEVICES} "0")
 
 include(/usr/share/modules/init/cmake)
 module(use /usr/local/modules)
-module(load cuda/9.0)
+module(load cuda/10.1)
 
 find_program(CTEST_GIT_COMMAND NAMES git)
 set(CTEST_UPDATE_COMMAND "${CTEST_GIT_COMMAND}")
-set(CTEST_CONFIGURE_COMMAND "${CMAKE_COMMAND} -DQUILT_USE_CUDA:BOOL=ON -DCMAKE_BUILD_TYPE:STRING=Debug -DKOKKOS_DIR=/opt/sw/Kokkos/BuildCuda9.0_d3a9419 -DCMAKE_CXX_FLAGS=-expt-extended-lambda -DSILO_DIR=/opt/sw/silo/4.10.2 ${CTEST_SOURCE_DIRECTORY}")
+set(CTEST_CONFIGURE_COMMAND "${CMAKE_COMMAND} -DQUILT_USE_CUDA:BOOL=ON -DCMAKE_BUILD_TYPE:STRING=Debug -DKOKKOS_DIR=/opt/sw/Kokkos/BuildCuda10.1_2.8.00 -DCMAKE_CXX_FLAGS=-expt-extended-lambda -DSILO_DIR=/opt/sw/silo/4.10.2 ${CTEST_SOURCE_DIRECTORY}")
 
 ctest_empty_binary_directory(${CTEST_BINARY_DIRECTORY})
 ctest_start("Nightly")
