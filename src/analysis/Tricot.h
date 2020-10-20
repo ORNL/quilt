@@ -363,8 +363,8 @@ class Tricot {
       std::vector<int> num_vg;
       gather(globalcomm, num_vertices, num_vg, 0);
       int rank=cartcomm.yz.rank();
-      char filename[1000], dirname[1000], meshname[1000], zonename[1000];
-      sprintf(filename, "%s_silodir/%s%06d.silo", prefix.c_str(), prefix.c_str(), cartcomm.x.rank());
+      char filename[1000], dirname[100], meshname[100], zonename[100];
+      snprintf(filename, 1000, "%s_silodir/%s%06d.silo", prefix.c_str(), prefix.c_str(), cartcomm.x.rank());
       DBfile *file=nullptr;
       if(rank==0) file=DBCreate(filename, DB_CLOBBER, DB_LOCAL, NULL, DB_HDF5);
       for(int m=0; m<cartcomm.yz.size(); m++){
@@ -449,15 +449,15 @@ class Tricot {
         std::vector<int> vartypes;
         for(int n=0; n<globalcomm.size(); n++) {
           if(num_vg.at(n)!=0) {
-            char name[1000];
-            sprintf(filename, "%s_silodir/%s%06d.silo", prefix.c_str(), prefix.c_str(), n%cartcomm.x.size());
+            char name[2000];
+            snprintf(filename, 1000, "%s_silodir/%s%06d.silo", prefix.c_str(), prefix.c_str(), n%cartcomm.x.size());
             sprintf( dirname,"TricotMesh%06d", n/cartcomm.x.size());
             sprintf(meshname,"TricotMesh%06d", n/cartcomm.x.size());
-            sprintf(name,"%s:%s/%s", filename,  dirname, meshname);
+            snprintf(name, 2000, "%s:%s/%s", filename,  dirname, meshname);
             meshnames.push_back(std::string(name));
             meshnamesptr.push_back((char*)meshnames.back().c_str());
             meshtypes.push_back(DB_UCDMESH);
-            sprintf(name, "%s:%s", filename,  dirname);
+            snprintf(name, 2000, "%s:%s", filename,  dirname);
             pathnames.push_back(std::string(name));
             vartypes.push_back(DB_UCDVAR);
           }
