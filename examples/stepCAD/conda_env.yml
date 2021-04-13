@@ -1,0 +1,6 @@
+name: geometrycad
+channels:
+  - conda-forge
+  - defaults
+dependencies:
+  - pythonocc-core=7.5.1
