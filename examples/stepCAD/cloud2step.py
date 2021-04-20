@@ -61,7 +61,7 @@ for item in ellipsoids:
   RY.SetRotation(gp.gp_OY(), ry)
   RZ=gp.gp_Trsf()
   RZ.SetRotation(gp.gp_OZ(), rz)
-  ellipsoid_3=BRepBuilderAPI_Transform(ellipsoid_3, RY*RZ, False).Shape()
+  ellipsoid_3=BRepBuilderAPI_Transform(ellipsoid_3, RX*RY*RZ, False).Shape()
   #Translate
   TR=gp.gp_Trsf()
   TR.SetTranslation(gp.gp_Vec(lx, ly, lz))
