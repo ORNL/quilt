@@ -1,4 +1,5 @@
 # trace generated using paraview version 5.9.0
+# RSA to run this code from paraview do this: exec(open("script.py").read())
 
 #### import the simple module from the paraview
 from paraview.simple import *
