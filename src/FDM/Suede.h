@@ -9,9 +9,12 @@
 #if defined(__CUDACC__)
   #include <thrust/tuple.h>
   namespace TUP=thrust;
+  #include "std_algorithms/Kokkos_ModifyingOperations.hpp"
+  namespace KE=Kokkos::Experimental;
 #else
   #include <tuple>
   namespace TUP=std;
+  namespace KE=std;
 #endif
 
 template<size_t NX, size_t NY, size_t NZ>
@@ -60,9 +63,9 @@ class Suede {
             if(std::fabs(DG(mzl))<std::fabs(DG(mzr))) {dnb3=DG(mzl);snb3=SG(mzl);} else {dnb3=DG(mzr);snb3=SG(mzr);}
 
             // Arrange in ascending order
-            if(std::fabs(dnb1)>std::fabs(dnb2)) {std::swap(dnb1, dnb2);std::swap(snb1, snb2);std::swap(del1, del2);}
-            if(std::fabs(dnb1)>std::fabs(dnb3)) {std::swap(dnb1, dnb3);std::swap(snb1, snb3);std::swap(del1, del3);}
-            if(std::fabs(dnb2)>std::fabs(dnb3)) {std::swap(dnb2, dnb3);std::swap(snb2, snb3);std::swap(del2, del3);}
+            if(std::fabs(dnb1)>std::fabs(dnb2)) {KE::swap(dnb1, dnb2);KE::swap(snb1, snb2);KE::swap(del1, del2);}
+            if(std::fabs(dnb1)>std::fabs(dnb3)) {KE::swap(dnb1, dnb3);KE::swap(snb1, snb3);KE::swap(del1, del3);}
+            if(std::fabs(dnb2)>std::fabs(dnb3)) {KE::swap(dnb2, dnb3);KE::swap(snb2, snb3);KE::swap(del2, del3);}
 
             const double di=DI(n);
             double aa, bb, news;
