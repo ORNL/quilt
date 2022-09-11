@@ -3,7 +3,7 @@
 #include <fstream>
 #include <cstring>
 #include <cstdint>
-#include <boost/filesystem.hpp>
+#include <filesystem>
 #include <silo.h>
 
 int main(int argc, char *argv[]){
@@ -23,7 +23,7 @@ int main(int argc, char *argv[]){
   }
 
   if(silofilename.empty()) return(1);
-  if( stlfilename.empty()) stlfilename=boost::filesystem::path(silofilename).stem().string()+".stl";
+  if( stlfilename.empty()) stlfilename=std::filesystem::path(silofilename).stem().string()+".stl";
 
   uint32_t nTriangles=0;
   DBfile *silofile=DBOpen(silofilename.c_str(), DB_UNKNOWN, DB_READ);
@@ -41,7 +41,7 @@ int main(int argc, char *argv[]){
   if(!nTriangles) return(0);
   std::ofstream stlfile(stlfilename.c_str(), std::ios::binary);
   char header[80];
-  std::strncpy(header, ("ConvertSilo2STL "+boost::filesystem::path(silofilename).filename().string()).c_str(), 79);
+  std::strncpy(header, ("ConvertSilo2STL "+std::filesystem::path(silofilename).filename().string()).c_str(), 79);
   stlfile.write(header, sizeof(header));
   stlfile.write((char*) &nTriangles,sizeof(nTriangles));
 

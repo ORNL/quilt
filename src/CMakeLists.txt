@@ -1,10 +1,13 @@
-cmake_minimum_required (VERSION 3.2)
+cmake_minimum_required (VERSION 3.11)
 
 project (QUILT)
 include (CTest)
 
 #----------------------------------------------------------------------
 enable_language(Fortran)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
 
 #----------------------------------------------------------------------
 set(PROJECT_TPL_DIR ${CMAKE_SOURCE_DIR}/../TPLs)
@@ -12,39 +15,20 @@ set(PROJECT_EXAMPLE_DIR ${CMAKE_SOURCE_DIR}/../examples)
 
 #----------------------------------------------------------------------
 set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} ${PROJECT_TPL_DIR}/cmake/Modules)
-find_package(kokkos REQUIRED)
-include_directories(SYSTEM ${KOKKOS_INCLUDE_DIRS})
-find_package(BLAS)
-find_package(LAPACK)
-find_package(Boost COMPONENTS system filesystem mpi serialization program_options REQUIRED)
-include_directories(SYSTEM ${Boost_INCLUDE_DIRS})
+find_package(Kokkos REQUIRED)
+link_libraries(Kokkos::kokkos)
+find_package(Boost COMPONENTS system mpi serialization program_options REQUIRED)
+link_libraries(Boost::system Boost::mpi Boost::serialization Boost::program_options)
 find_package(MPI REQUIRED)
-find_package(silo REQUIRED)
-include_directories(${SILO_INCLUDE_DIRS})
-find_package(HDF5 REQUIRED)
-include_directories(${HDF5_INCLUDE_DIRS})
+link_libraries(MPI::MPI_CXX)
+find_package(SILO REQUIRED)
+link_libraries(SILO::silo)
 find_package(Eigen3 3.3)
 include_directories(SYSTEM ${EIGEN3_INCLUDE_DIRS})
 
-add_definitions(-DBOOST_NO_AUTO_PTR)
-
 #----------------------------------------------------------------------
-if(QUILT_USE_CUDA)
-  set(CMAKE_CXX_COMPILER ${KOKKOS_DIR}/bin/nvcc_wrapper)
-  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Xcudafe --diag_suppress=esa_on_defaulted_function_ignored")
-endif()
-
-include_directories(${MPI_CXX_INCLUDE_PATH})
-set(CMAKE_CXX_COMPILE_FLAGS ${CMAKE_CXX_COMPILE_FLAGS} ${MPI_CXX_COMPILE_FLAGS})
-
 if(CMAKE_COMPILER_IS_GNUCXX)
-  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -pedantic -std=c++11 -fopenmp")
   set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -ffast-math")
-elseif("${CMAKE_CXX_COMPILER_ID}" STREQUAL "Clang")
-  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++11")
-elseif("${CMAKE_CXX_COMPILER_ID}" STREQUAL "Intel")
-  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++11 -fopenmp")
-  set(CMAKE_Fortran_FLAGS "${CMAKE_Fortran_FLAGS} -fopenmp")
 endif()
 
 #----------------------------------------------------------------------
@@ -57,7 +41,6 @@ if(${HOSTNAME} MATCHES "^(titan|eos|percival)")
   set(SERIALEXEC_PREFLAGS "-n1")
   set(MPIEXEC "aprun")
   set(MPIEXEC_NUMPROC_FLAG "-n")
-  set(LAPACK_LIBRARIES "") #Compiler brings this in
 elseif(${HOSTNAME} MATCHES "^summitdev")
   set(SERIALEXEC "jsrun")
   set(SERIALEXEC_PREFLAGS "-p1")
@@ -72,8 +55,8 @@ elseif(${HOSTNAME} MATCHES "^summit")
 endif()
 
 #----------------------------------------------------------------------
-set(LIBRARIESLIST ${LAPACK_LIBRARIES} ${Boost_LIBRARIES} ${KOKKOS_LIBRARIES} ${MPI_CXX_LIBRARIES}
-                  ${SILO_LIBRARIES} ${HDF5_LIBRARIES} ${CMAKE_DL_LIBS})
+link_libraries(${CMAKE_DL_LIBS})
+set(LIBRARIESLIST "") #Need to remove this throughout
 include_directories(${CMAKE_SOURCE_DIR})
 
 #----------------------------------------------------------------------

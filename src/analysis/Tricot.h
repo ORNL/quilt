@@ -3,7 +3,7 @@
 
 #include <assert.h>
 #include <silo.h>
-#include <boost/filesystem.hpp>
+#include <filesystem>
 #include "FDM/Yarn.h"
 #include "FDM/Inego.h"
 #include "FDM/Gossamer.h"
@@ -353,9 +353,9 @@ class Tricot {
     void write_silo(std::string prefix="Tricot") const {
       if(globalcomm.rank()==0) {
         std::string dirname=prefix+"_silodir";
-        if(!boost::filesystem::exists(dirname)) {
-          boost::filesystem::path dir(dirname);
-          boost::filesystem::create_directory(dir);
+        if(!std::filesystem::exists(dirname)) {
+          std::filesystem::path dir(dirname);
+          std::filesystem::create_directory(dir);
         }
       }
       globalcomm.barrier();
