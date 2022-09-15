@@ -24,6 +24,16 @@ class Stammel {
 
   public:
     /* ---------------------------------------------------------------------- */
+    static double sum_xyz(ScalarFieldType F, BoolYNFieldType cn, ScalarFieldType wt) {
+      double sum;
+      Kokkos::parallel_reduce(NX*NY*NZ, KOKKOS_LAMBDA(const size_t &n, double &lsum) {
+        if(cn(n)) lsum+=F(n)*wt(n);
+      }, sum);
+      sum=boost::mpi::all_reduce(globalcomm, sum, std::plus<double>());
+      return sum;
+    }
+
+    /* ---------------------------------------------------------------------- */
     static std::vector<double> sum_yz(ScalarFieldType F) {
       BoolYNFieldType cn("cn", NP);
       ScalarFieldType wt("wt", NP);
