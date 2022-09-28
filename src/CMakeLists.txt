@@ -23,12 +23,14 @@ find_package(MPI REQUIRED)
 link_libraries(MPI::MPI_CXX)
 find_package(SILO REQUIRED)
 link_libraries(SILO::silo)
-find_package(Eigen3 3.3)
+find_package(Eigen3 3.3 QUIET)
 include_directories(SYSTEM ${EIGEN3_INCLUDE_DIRS})
 
 #----------------------------------------------------------------------
 if(CMAKE_COMPILER_IS_GNUCXX)
   set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -ffast-math")
+elseif("${CMAKE_CXX_COMPILER_ID}" STREQUAL "Clang")
+  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-unknown-cuda-version")
 endif()
 
 #----------------------------------------------------------------------
