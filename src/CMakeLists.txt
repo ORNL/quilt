@@ -3,6 +3,11 @@ cmake_minimum_required (VERSION 3.11)
 project (QUILT)
 include (CTest)
 
+set(HOSTNAME $ENV{HOSTNAME})
+if(NOT HOSTNAME)
+  SITE_NAME(HOSTNAME)
+endif()
+
 #----------------------------------------------------------------------
 enable_language(Fortran)
 set(CMAKE_CXX_STANDARD 17)
@@ -26,6 +31,15 @@ link_libraries(SILO::silo)
 find_package(Eigen3 3.3 QUIET)
 include_directories(SYSTEM ${EIGEN3_INCLUDE_DIRS})
 
+if(${HOSTNAME} MATCHES "^summit")
+  set(HDF5_USE_STATIC_LIBRARIES ON)
+  find_package(HDF5 REQUIRED)
+  link_libraries(hdf5::hdf5)
+  set(ZLIB_USE_STATIC_LIBS ON)
+  find_package(ZLIB REQUIRED)
+  link_libraries(ZLIB::ZLIB)
+endif()
+
 #----------------------------------------------------------------------
 if(CMAKE_COMPILER_IS_GNUCXX)
   set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -ffast-math")
@@ -34,10 +48,6 @@ elseif("${CMAKE_CXX_COMPILER_ID}" STREQUAL "Clang")
 endif()
 
 #----------------------------------------------------------------------
-set(HOSTNAME $ENV{HOSTNAME})
-if(NOT HOSTNAME)
-  SITE_NAME(HOSTNAME)
-endif()
 if(${HOSTNAME} MATCHES "^(titan|eos|percival)")
   set(SERIALEXEC "aprun")
   set(SERIALEXEC_PREFLAGS "-n1")
@@ -49,6 +59,7 @@ elseif(${HOSTNAME} MATCHES "^summitdev")
   set(MPIEXEC "jsrun -n1 -g1 -c ALL_CPUS")
   set(MPIEXEC_NUMPROC_FLAG "-a")
 elseif(${HOSTNAME} MATCHES "^summit")
+  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} --expt-relaxed-constexpr")
   set(SERIALEXEC "jsrun")
   set(SERIALEXEC_PREFLAGS -n1 -g1 --smpiargs none)
   set(MPIEXEC "jsrun")
@@ -64,6 +75,7 @@ include_directories(${CMAKE_SOURCE_DIR})
 #----------------------------------------------------------------------
 message(STATUS "HOSTNAME is " ${HOSTNAME})
 message(STATUS "CMAKE_BUILD_TYPE is " ${CMAKE_BUILD_TYPE})
+message(STATUS "CMAKE_CXX_FLAGS is " ${CMAKE_CXX_FLAGS})
 
 #----------------------------------------------------------------------
 add_subdirectory(TPLtest)
