@@ -1,34 +1,39 @@
 #/bin/bash
-#BSUB -P STF006
+#BSUB -P CHM203
 #BSUB -J quilt
-#BSUB -o /ccs/home/rsankar/quilt/workspace/summit_nightly.o%J.txt
+#BSUB -o /ccs/proj/chm203/quilt_master/workspace/summit_nightly.o%J.txt
 #BSUB -W 60
 #BSUB -nnodes 1
 #BSUB -alloc_flags gpumps
 
 module purge
 module load DefApps
-module unload xalt
-module swap xl gcc/6.4.0
+module swap xl gcc/11.4.0
+module load cuda/11.7.1
 module load git
-module load cmake
-module load cuda
+module load cmake/3.27.7
+module load hdf5/1.14.3
+module load zlib-ng/2.1.4
+
 module list
 
 set -x
 date
 NEXTRUNTIME=`date --date="tomorrow 1AM" +%m:%d:%H:%M`
-bsub -b $NEXTRUNTIME /ccs/home/rsankar/quilt/examples/scripts/summit_nightly_job.sh
+bsub -b $NEXTRUNTIME /ccs/proj/chm203/quilt_master/examples/scripts/summit_nightly_job.sh
+
+export HOSTNAME=summit
+
+export  CC=gcc
+export CXX=g++
+
+export  BOOST_ROOT=/ccs/home/rsankar/mysw/summit_gcc1140/boost-1.74.0
+export  KOKKOS_DIR=/ccs/home/rsankar/mysw/summit_gcc1140/kokkosCuda11.7.1_3.6.01
+export    SILO_DIR=/ccs/home/rsankar/mysw/summit_gcc1140/silo-4.11.1
 
 export    HOSTNAME="summit"
 export  CTEST_SITE="summit"
-export   BOOST_DIR=$HOME/mysw/summit_gcc640/boost-1.67.0
-export  KOKKOS_DIR=$HOME/mysw/summit_gcc640/kokkosCuda9.2.64_d3a9419
-export    SILO_DIR=$HOME/mysw/summit_gcc640/silo-4.10.2
-export    HDF5_DIR=$HOME/mysw/summit_gcc640/hdf5-1.10.1
 
-ctest -S $HOME/quilt/examples/scripts/summit_nightly_cuda.cmake -VV
-
-ctest -S $HOME/grit/examples/scripts/summit_nightly_cuda.cmake -VV
+ctest -S /ccs/proj/chm203/quilt_master/examples/scripts/summit_nightly_cuda.cmake -VV
 
 date
