@@ -31,7 +31,7 @@ link_libraries(SILO::silo)
 find_package(Eigen3 3.3 QUIET)
 include_directories(SYSTEM ${EIGEN3_INCLUDE_DIRS})
 
-if(${HOSTNAME} MATCHES "^summit")
+if(${HOSTNAME} MATCHES "^(summit|frontier)")
   set(HDF5_USE_STATIC_LIBRARIES ON)
   find_package(HDF5 REQUIRED)
   link_libraries(hdf5::hdf5)
