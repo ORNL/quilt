@@ -15,7 +15,7 @@
 #include "FDM/HOUC9.h"
 #include "FDM/HOUC11.h"
 
-#if defined(__CUDACC__)
+#if defined(__CUDACC__) || defined(__HIPCC__)
   #include <thrust/tuple.h>
   namespace TUP=thrust;
 #else

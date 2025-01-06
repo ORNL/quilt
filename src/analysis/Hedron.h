@@ -10,7 +10,7 @@
 #include "FDM/Gossamer.h"
 #include "analysis/Tricot.h"
 
-#if defined(__CUDACC__)
+#if defined(__CUDACC__) || defined(__HIPCC__)
   #include <thrust/tuple.h>
   namespace TUP=thrust;
 #else

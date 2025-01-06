@@ -9,7 +9,7 @@
 #include "FDM/Gossamer.h"
 
 using Kokkos::Experimental::min;
-#if defined(__CUDACC__)
+#if defined(__CUDACC__) || defined(__HIPCC__)
   #include <thrust/tuple.h>
   namespace TUP=thrust;
 #else
