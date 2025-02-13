@@ -21,16 +21,12 @@ sbatch -b ${NEXTRUNTIME} /ccs/proj/eng154/quilt_master_nightly/job_nightly_front
 # Load modules
 module purge
 module load PrgEnv-cray-amd/8.5.0 Core/24.00 cmake/3.23.1
+module load boost/1.85.0-mpi
 module load kokkos/3.6.00-omp
 module load zlib/1.2.11 hdf5/1.14.3-mpi
 module list
 
 echo "Other TPLs"
-# Paths from available modules, but through ums
-# Remove after all boost options are made available. 
-# Then, use 
-# module load boost/1.85.0 
-export BOOST_ROOT=/autofs/nccs-svm1_sw/frontier/ums/ums002/E4S/23.05/PrgEnv-gnu/spack/opt/spack/linux-sles15-zen3/gcc-11.2.0/boost-1.82.0-y6jl7m6lmlboxczd3jzbenkastvrmelg
 
 # Path from user built TPLs
 export Eigen3_DIR=/ccs/home/var9668/opt/sw/Eigen/INSTALL
