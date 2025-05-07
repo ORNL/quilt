@@ -4,14 +4,6 @@
 #include "FDM/Tulle.h"
 #include "FDM/Inego.h"
 
-#if defined(__CUDACC__) || defined(__HIPCC__)
-  #include <thrust/tuple.h>
-  namespace TUP=thrust;
-#else
-  #include <tuple>
-  namespace TUP=std;
-#endif
-
 // ################################################################################################################ //
 //                                                                                                                  //
 //                                    7th ORDER UPSTREAM CENTRAL: (UC5-) OPERATOR                                   //

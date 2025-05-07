@@ -15,14 +15,6 @@
 #include "FDM/HOUC9.h"
 #include "FDM/HOUC11.h"
 
-#if defined(__CUDACC__) || defined(__HIPCC__)
-  #include <thrust/tuple.h>
-  namespace TUP=thrust;
-#else
-  #include <tuple>
-  namespace TUP=std;
-#endif
-
 template<int NX, int NY, int NZ, template<int, int, int> class HOUCM=HOUC5M, template<int, int, int> class HOUCP=HOUC5P>
 class Haegher {
   private:

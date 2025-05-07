@@ -10,14 +10,6 @@
 #include "FDM/Gossamer.h"
 #include "analysis/Tricot.h"
 
-#if defined(__CUDACC__) || defined(__HIPCC__)
-  #include <thrust/tuple.h>
-  namespace TUP=thrust;
-#else
-  #include <tuple>
-  namespace TUP=std;
-#endif
-
 // Computes volume of a polyhedron made up of triangulated isosurface and partial cell faces.
 
 template <int NX, int NY, int NZ>

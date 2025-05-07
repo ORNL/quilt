@@ -9,13 +9,6 @@
 #include "FDM/Gossamer.h"
 
 using Kokkos::Experimental::min;
-#if defined(__CUDACC__) || defined(__HIPCC__)
-  #include <thrust/tuple.h>
-  namespace TUP=thrust;
-#else
-  #include <tuple>
-  namespace TUP=std;
-#endif
 
 template<size_t NX, size_t NY, size_t NZ>
 class Mottle {

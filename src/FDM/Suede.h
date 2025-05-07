@@ -6,17 +6,6 @@
 #include "GlobalVariables.h"
 #include "FDM/Ikat.h"
 
-#if defined(__CUDACC__) || defined(__HIPCC__)
-  #include <thrust/tuple.h>
-  namespace TUP=thrust;
-  #include "std_algorithms/Kokkos_ModifyingOperations.hpp"
-  namespace KE=Kokkos::Experimental;
-#else
-  #include <tuple>
-  namespace TUP=std;
-  namespace KE=std;
-#endif
-
 template<size_t NX, size_t NY, size_t NZ>
 class Suede {
   private:

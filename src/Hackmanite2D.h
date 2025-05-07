@@ -4,14 +4,6 @@
 #include "FDM/Yarn.h"
 #include "FDM/Gossamer.h"
 
-#if defined(__CUDACC__) || defined(__HIPCC__)
-  #include <thrust/tuple.h>
-  namespace TUP=thrust;
-#else
-  #include <tuple>
-  namespace TUP=std;
-#endif
-
 // For the H-J equation $phi_t - c * |grad phi| = 0
 // Computes the RHS, namely c * |grad phi|
 template <int NX, int NY>

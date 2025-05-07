@@ -5,14 +5,6 @@
 #include "FDM/Inego.h"
 #include "FDM/FlowBCClass.h"
 
-#if defined(__CUDACC__) || defined(__HIPCC__)
-  #include <thrust/tuple.h>
-  namespace TUP=thrust;
-#else
-  #include <tuple>
-  namespace TUP=std;
-#endif
-
 template<int NX, int NY, int NZ>
 class constant_pressure : public FlowBC<NX,NY,NZ> {
   private:

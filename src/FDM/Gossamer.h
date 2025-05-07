@@ -5,14 +5,6 @@
 #include "FDM/Inego.h"
 #include "GlobalVariables.h"
 
-#if defined(__CUDACC__) || defined(__HIPCC__)
-  #include <thrust/tuple.h>
-  namespace TUP=thrust;
-#else
-  #include <tuple>
-  namespace TUP=std;
-#endif
-
 template<typename T,
     int NX, int NY, int NZ, int GXL, int GXR, int GYL, int GYR, int GZL, int GZR>
 class Gossamer {

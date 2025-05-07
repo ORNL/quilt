@@ -11,14 +11,6 @@
 #include "FDM/Denim.h"
 #include "FDM/Lendl.h"
 
-#if defined(__CUDACC__) || defined(__HIPCC__)
-  #include <thrust/tuple.h>
-  namespace TUP=thrust;
-#else
-  #include <tuple>
-  namespace TUP=std;
-#endif
-
 /* --------------------------------------------------------------- */
 // Interpolate at grid points which have experienced
 // change of material.

@@ -12,14 +12,6 @@
 #include "IO/CollectiveSingleFile.h"
 #include "FDM/Flannel.h"
 
-#if defined(__CUDACC__) || defined(__HIPCC__)
-  #include <thrust/tuple.h>
-  namespace TUP=thrust;
-#else
-  #include <tuple>
-  namespace TUP=std;
-#endif
-
 namespace pt = boost::property_tree;
 typedef Yarn::ScalarFieldType ScalarFieldType;
 typedef Yarn::VectorFieldType VectorFieldType;

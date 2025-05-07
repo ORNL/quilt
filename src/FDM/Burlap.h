@@ -5,14 +5,6 @@
 #include "FDM/Gossamer.h"
 #include "FDM/Ikat.h"
 
-#if defined(__CUDACC__) || defined(__HIPCC__)
-  #include <thrust/tuple.h>
-  namespace TUP=thrust;
-#else
-  #include <tuple>
-  namespace TUP=std;
-#endif
-
 template<size_t NX, size_t NY, size_t NZ>
 class Burlap {
   private:

@@ -9,14 +9,6 @@
 #include "FDM/Gossamer.h"
 #include "GlobalVariables.h"
 
-#if defined(__CUDACC__) || defined(__HIPCC__)
-  #include <thrust/tuple.h>
-  namespace TUP=thrust;
-#else
-  #include <tuple>
-  namespace TUP=std;
-#endif
-
 // Templated on N[XYZ] for consistency.
 // However, the field variable should be provided +1 in all dimensions.
 // So use a K[XYZ] which equals N[XYZ]+1 to sweep the field variable

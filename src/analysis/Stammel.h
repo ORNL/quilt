@@ -6,14 +6,6 @@
 #include "FDM/Inego.h"
 #include "GlobalVariables.h"
 
-#if defined(__CUDACC__) || defined(__HIPCC__)
-  #include <thrust/tuple.h>
-  namespace TUP=thrust;
-#else
-  #include <tuple>
-  namespace TUP=std;
-#endif
-
 template <int NX, int NY, int NZ>
 class Stammel {
   private:
