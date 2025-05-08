@@ -20,9 +20,12 @@ sbatch -b ${NEXTRUNTIME} /ccs/proj/eng154/quilt_master_nightly/job_nightly_front
 
 # Load modules
 module purge
-module load PrgEnv-cray-amd/8.5.0 Core/24.00 cmake/3.23.1
+module load PrgEnv-cray/8.5.0 Core/24.00 rocm/5.7.1
+module swap cce cce/17.0.0
+module swap cray-mpich cray-mpich/8.1.28
+module load cmake/3.23.1
 module load boost/1.85.0-mpi
-module load rocm/5.7.1 kokkos/3.6.00-gpu
+module load kokkos/3.6.00-gpu
 module load zlib/1.2.11 hdf5/1.14.3-mpi
 module list
 
@@ -34,9 +37,9 @@ export Eigen3_DIR=/ccs/home/var9668/opt/sw/Eigen/INSTALL
 # Use silo path from nightly build until it becomes available
 #export SILO_DIR=/ccs/home/var9668/opt/sw/Silo/cce/INSTALL
 export SILO_DIR=/ccs/proj/eng154/opt/sw/silo_nightly/cce/INSTALL
+# For build example, see build.sh under ${SILO_DIR}../build
 
-# echo ${HOSTNAME} on frontier node returns login instead of
-# frontier. Hence, set it manually
+# ${HOSTNAME} may be login, so set it manually.
 export   HOSTNAME=frontier
 export CTEST_SITE=frontier
 
