@@ -80,7 +80,7 @@ struct calcerror_diff {
     maxerr=0.0; 
   }
   KOKKOS_INLINE_FUNCTION
-  void join(volatile double &maxerr, volatile const double &err) const {
+  void join(double &maxerr, const double &err) const {
     if(maxerr<err) maxerr=err;
   }
 };
@@ -104,7 +104,7 @@ struct calcerror {
     maxerr=0.0; 
   }
   KOKKOS_INLINE_FUNCTION
-  void join(volatile double &maxerr, volatile const double &err) const {
+  void join(double &maxerr, const double &err) const {
     if(maxerr<err) maxerr=err;
   }
 };
