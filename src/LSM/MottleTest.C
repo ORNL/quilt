@@ -69,7 +69,7 @@ int main(int argc, char *argv[]){
     initSphere(NP, NX, NY, NZ, D, loc, rr.at(i));
   }
   for(int i=1; i<ns; i++) {
-    using Kokkos::Experimental::min;
+    using Kokkos::min;
     double loc[3]={xc.at(i), yc.at(i), zc.at(i)};
     initSphere(NP, NX, NY, NZ, F, loc, rr.at(i));
     Kokkos::parallel_for(NP ,KOKKOS_LAMBDA(const size_t &n) { D(n)=min(D(n),F(n)); } );
@@ -81,7 +81,7 @@ int main(int argc, char *argv[]){
   //Run some statistics on the colorization
   int cmax;
   Kokkos::parallel_reduce(NP, KOKKOS_LAMBDA(const size_t n, int &lmax) {
-    lmax = Kokkos::Experimental::max(lmax, C(n));
+    lmax = Kokkos::max(lmax, C(n));
   }, Kokkos::Max<int>(cmax) );
   cmax=boost::mpi::all_reduce(globalcomm, cmax, boost::mpi::maximum<int>());
   if(globalcomm.rank()==0) printf("Mottle found %d distinct colors\n", cmax+1);

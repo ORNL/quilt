@@ -8,7 +8,7 @@
 #include "FDM/Yarn.h"
 #include "FDM/Gossamer.h"
 
-using Kokkos::Experimental::min;
+using Kokkos::min;
 
 template<size_t NX, size_t NY, size_t NZ>
 class Mottle {

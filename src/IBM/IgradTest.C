@@ -29,7 +29,7 @@ struct calcmax {
         maxS=0.0;
       }
       KOKKOS_INLINE_FUNCTION
-      void join(volatile double &maxS, volatile const double &S) const {
+      void join(double &maxS, const double &S) const {
         if(maxS<S) maxS=S;
       }
 };

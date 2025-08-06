@@ -74,7 +74,7 @@ int main(int argc, char *argv[]){
     std::cout << "Domain size  in mm   ("               << sx << "," << sy << "," << sz << ") \n";
   };
   
-  if(globalcomm.rank()==0) Kokkos::DefaultExecutionSpace::print_configuration(std::cout);
+  if(globalcomm.rank()==0) Kokkos::DefaultExecutionSpace().print_configuration(std::cout);
 
   /* ---------------------------------------------------------------------- */
   // Begin initialization

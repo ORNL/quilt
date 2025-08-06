@@ -69,7 +69,7 @@ int main(int argc, char *argv[]){
     std::cout << "Grid spacing in um   ("               << dx << "," << dy << "," << dz << ") \n";
   };
 
-  if(globalcomm.rank()==0) Kokkos::DefaultExecutionSpace::print_configuration(std::cout);
+  if(globalcomm.rank()==0) Kokkos::DefaultExecutionSpace().print_configuration(std::cout);
 
   /* ---------------------------------------------------------------------- */
   // Begin initialization
