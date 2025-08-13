@@ -6,6 +6,8 @@
 #include "GlobalVariables.h"
 #include "FDM/Ikat.h"
 
+using Kokkos::kokkos_swap;
+
 template<size_t NX, size_t NY, size_t NZ>
 class Suede {
   private:
@@ -52,9 +54,9 @@ class Suede {
             if(std::fabs(DG(mzl))<std::fabs(DG(mzr))) {dnb3=DG(mzl);snb3=SG(mzl);} else {dnb3=DG(mzr);snb3=SG(mzr);}
 
             // Arrange in ascending order
-            if(std::fabs(dnb1)>std::fabs(dnb2)) {KE::swap(dnb1, dnb2);KE::swap(snb1, snb2);KE::swap(del1, del2);}
-            if(std::fabs(dnb1)>std::fabs(dnb3)) {KE::swap(dnb1, dnb3);KE::swap(snb1, snb3);KE::swap(del1, del3);}
-            if(std::fabs(dnb2)>std::fabs(dnb3)) {KE::swap(dnb2, dnb3);KE::swap(snb2, snb3);KE::swap(del2, del3);}
+            if(std::fabs(dnb1)>std::fabs(dnb2)) {kokkos_swap(dnb1, dnb2);kokkos_swap(snb1, snb2);kokkos_swap(del1, del2);}
+            if(std::fabs(dnb1)>std::fabs(dnb3)) {kokkos_swap(dnb1, dnb3);kokkos_swap(snb1, snb3);kokkos_swap(del1, del3);}
+            if(std::fabs(dnb2)>std::fabs(dnb3)) {kokkos_swap(dnb2, dnb3);kokkos_swap(snb2, snb3);kokkos_swap(del2, del3);}
 
             const double di=DI(n);
             double aa, bb, news;

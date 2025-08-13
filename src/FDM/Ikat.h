@@ -14,13 +14,11 @@
 #if defined(__CUDACC__) || defined(__HIPCC__)
   #include <thrust/tuple.h>
   namespace TUP=thrust;
-  #include "std_algorithms/Kokkos_ModifyingOperations.hpp"
-  namespace KE=Kokkos::Experimental;
 #else
   #include <tuple>
   namespace TUP=std;
-  namespace KE=std;
 #endif
+using Kokkos::kokkos_swap;
 
 template<size_t NX, size_t NY, size_t NZ>
 class Ikat {
@@ -182,9 +180,9 @@ class Ikat {
             else                                      dnb[2] = DI(n)+GP(n,2)*delz/ap ;
 
             // sort ascending
-            if(std::fabs(dnb[0])>std::fabs(dnb[1])) {KE::swap(dnb[0], dnb[1]); KE::swap(del[0], del[1]);}
-            if(std::fabs(dnb[0])>std::fabs(dnb[2])) {KE::swap(dnb[0], dnb[2]); KE::swap(del[0], del[2]);}
-            if(std::fabs(dnb[1])>std::fabs(dnb[2])) {KE::swap(dnb[1], dnb[2]); KE::swap(del[1], del[2]);}
+            if(std::fabs(dnb[0])>std::fabs(dnb[1])) {kokkos_swap(dnb[0], dnb[1]); kokkos_swap(del[0], del[1]);}
+            if(std::fabs(dnb[0])>std::fabs(dnb[2])) {kokkos_swap(dnb[0], dnb[2]); kokkos_swap(del[0], del[2]);}
+            if(std::fabs(dnb[1])>std::fabs(dnb[2])) {kokkos_swap(dnb[1], dnb[2]); kokkos_swap(del[1], del[2]);}
 
             // Form Eikonal equation
             double aa, bb, cc;
